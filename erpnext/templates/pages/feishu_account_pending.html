@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>飞书账号等待开通 · ERPNext</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #f5f7fb; color: #172339; font: 16px/1.55 system-ui, sans-serif; }
+		main { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+		section { width: min(100%, 480px); padding: clamp(22px, 6vw, 36px); background: #fff; border: 1px solid #dce3ee; border-radius: 20px; box-shadow: 0 12px 40px #19284212; }
+		.brand { margin: 0 0 14px; color: #405476; font-weight: 700; }
+		h1 { margin: 0 0 8px; font-size: clamp(24px, 5.6vw, 32px); line-height: 1.2; }
+		p { margin: 0 0 16px; }
+		.details { margin: 20px 0; padding: 16px; background: #f5f7fc; border-radius: 12px; }
+		.details div + div { margin-top: 12px; }
+		dt { color: #415371; font-size: .875rem; }
+		dd { margin: 1px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+		code { font-family: ui-monospace, monospace; font-size: .92rem; }
+		.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+		a { padding: 9px 14px; border: 1px solid #cbd6e7; border-radius: 8px; text-decoration: none; color: #233d62; }
+		a.primary { border-color: #1e57bb; background: #1e57bb; color: #fff; }
+		a:focus-visible { outline: 3px solid #195bbf; outline-offset: 3px; }
+	</style>
+</head>
+<body>
+	<main>
+		<section aria-labelledby="page-title">
+			<p class="brand">ERPNext</p>
+			<h1 id="page-title">飞书账号等待开通</h1>
+			<p>飞书身份已验证。请联系 ERPNext 管理员启用账号并分配角色。</p>
+			<dl class="details">
+				<div><dt>飞书姓名</dt><dd>{{ display_name | e }}</dd></div>
+				<div><dt>开通编号</dt><dd><code>{{ reference | e }}</code></dd></div>
+				<div><dt>首次登记</dt><dd>{{ registered_at | e }}</dd></div>
+			</dl>
+			<p>把开通编号发给管理员，可在用户列表中找到你的记录。</p>
+			<div class="actions">
+				<a class="primary" href="{{ retry_url | e }}">已开通，重新登录</a>
+				<a href="/login">返回登录页</a>
+			</div>
+		</section>
+	</main>
+</body>
+</html>

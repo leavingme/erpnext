@@ -11,9 +11,11 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import requests
+from werkzeug.wrappers import Response
 
 import frappe
 from frappe import _
+from frappe.utils import format_datetime
 
 AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
 TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v2/oauth/token"
@@ -123,19 +125,24 @@ def verify_feishu_user(config, code, verifier):
 	return None
 
 
+def feishu_display_name(identity):
+	name = identity.get("name")
+	return (name.strip()[:100] if isinstance(name, str) else "") or _("飞书用户")
+
+
 def feishu_account(config, identity):
 	if not identity or identity.get("tenant_key") != config["tenant"]:
-		return None, False
+		return None, None
 	open_id = identity.get("open_id")
 	if not isinstance(open_id, str) or not OPEN_ID.fullmatch(open_id):
-		return None, False
+		return None, None
 
 	if open_id in config["bindings"]:
 		user = config["bindings"][open_id]
 		if not user or user in {"Guest", "Administrator"}:
-			return None, False
+			return None, None
 		active = frappe.db.get_value("User", {"name": user, "enabled": 1, "user_type": "System User"}, "name")
-		return active, False
+		return active, None
 
 	identifier = hashlib.sha256(json.dumps([config["app_id"], config["tenant"], open_id]).encode()).hexdigest()
 	account = f"feishu-{identifier[:40]}@erp-login.example"
@@ -143,13 +150,11 @@ def feishu_account(config, identity):
 	registered = frappe.db.exists("User Social Login", identity_filter)
 	if not registered:
 		if frappe.db.exists("User", account):
-			return None, False
-		name = identity.get("name")
-		name = name.strip()[:100] if isinstance(name, str) else ""
+			return None, None
 		user = frappe.new_doc("User")
 		user.update({
 			"email": account,
-			"first_name": name or _("Feishu user"),
+			"first_name": feishu_display_name(identity),
 			"enabled": 0,
 			"send_welcome_email": 0,
 		})
@@ -160,14 +165,29 @@ def feishu_account(config, identity):
 		except frappe.DuplicateEntryError:
 			frappe.db.rollback()
 			if not frappe.db.exists("User Social Login", identity_filter):
-				return None, False
+				return None, None
 		else:
 			frappe.db.commit()
 
-	active = frappe.db.get_value(
-		"User", {"name": account, "enabled": 1, "user_type": "System User"}, "name"
+	user_record = frappe.db.get_value("User", account, ["enabled", "user_type", "creation"], as_dict=True)
+	if not user_record:
+		return None, None
+	if user_record.enabled and user_record.user_type == "System User":
+		return account, None
+
+	return None, {
+		"display_name": feishu_display_name(identity),
+		"reference": f"feishu-{identifier[:12]}",
+		"registered_at": format_datetime(user_record.creation, "yyyy-MM-dd HH:mm"),
+	}
+
+
+def pending_account_page(details):
+	html = frappe.render_template(
+		"erpnext/templates/pages/feishu_account_pending.html",
+		{**details, "retry_url": START_PATH},
 	)
-	return active, not active
+	return Response(html, status=403, mimetype="text/html")
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -197,15 +217,7 @@ def callback(state=None, code=None):
 
 	user, pending = feishu_account(config, identity)
 	if pending:
-		frappe.respond_as_web_page(
-			_("飞书账号等待开通"),
-			_("飞书身份已验证。请联系恒泰管理员启用你的 ERPNext 用户并分配角色。"),
-			success=False,
-			http_status_code=403,
-			primary_action="/login",
-			primary_label=_("返回登录"),
-		)
-		return
+		return pending_account_page(pending)
 	if not user:
 		frappe.throw(_("This Feishu account has no ERPNext access."), frappe.PermissionError)
 
