@@ -230,9 +230,13 @@ def configure_login():
 	"""Register the Feishu login button using Frappe's Social Login Key UI."""
 	config = load_config()
 	base_url = config["callback_url"].removesuffix(CALLBACK_PATH)
-	provider = "飞书登录"
-	key = frappe.scrub(provider)
-	if frappe.db.exists("Social Login Key", key):
+	provider = "飞书"
+	authorize_url = base_url + START_PATH
+	key = frappe.db.get_value("Social Login Key", {"authorize_url": authorize_url}, "name")
+	if key:
+		# The original record's display name included "登录", which the
+		# framework already adds when rendering the button.
+		frappe.db.set_value("Social Login Key", key, "provider_name", provider)
 		doc = frappe.get_doc("Social Login Key", key)
 	else:
 		doc = frappe.new_doc("Social Login Key")
@@ -247,7 +251,7 @@ def configure_login():
 			"enable_social_login": 1,
 			"base_url": base_url,
 			"client_id": config["app_id"],
-			"authorize_url": base_url + START_PATH,
+			"authorize_url": authorize_url,
 			"access_token_url": TOKEN_URL,
 			"redirect_url": CALLBACK_PATH,
 			"api_endpoint": USER_INFO_URL,
