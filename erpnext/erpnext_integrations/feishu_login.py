@@ -7,25 +7,36 @@ import json
 import os
 import re
 import secrets
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import requests
+from PIL import Image
 from werkzeug.wrappers import Response
 
 import frappe
 from frappe import _
 from frappe.utils import format_datetime
+from frappe.utils.file_manager import save_file
 
 AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
 TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v2/oauth/token"
 USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info"
+CONTACT_API = "https://open.feishu.cn/open-apis/"
 CALLBACK_PATH = "/api/method/erpnext.erpnext_integrations.feishu_login.callback"
 START_PATH = "/api/method/erpnext.erpnext_integrations.feishu_login.start"
 COOKIE = "__Host-erpnext_feishu_state"
 STATE_LIFETIME = 600
 OPAQUE_VALUE = re.compile(r"[A-Za-z0-9_-]{43}")
 OPEN_ID = re.compile(r"ou_[A-Za-z0-9_-]{1,128}")
+EMAIL_NAME = re.compile(r"[a-z]{1,64}")
+ENGLISH_NAME = re.compile(r"[A-Za-z][A-Za-z .'-]*")
+EMAIL_DOMAIN = "hengtai.shop"
+AVATAR_SIZE = 240
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+AVATAR_CDN_DOMAINS = ("feishucdn.com", "larksuitecdn.com")
+AVATAR_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp", "GIF": "gif"}
 
 
 def load_config():
@@ -130,6 +141,205 @@ def feishu_display_name(identity):
 	return (name.strip()[:100] if isinstance(name, str) else "") or _("飞书用户")
 
 
+def feishu_identifier(config, open_id):
+	return hashlib.sha256(json.dumps([config["app_id"], config["tenant"], open_id]).encode()).hexdigest()
+
+
+def feishu_contact_api(method, path, **kwargs):
+	response = requests.request(method, CONTACT_API + path, timeout=8, allow_redirects=False, **kwargs)
+	response.raise_for_status()
+	if response.status_code != 200:
+		raise ValueError("Unexpected Feishu contact API response")
+	data = response.json()
+	if data.get("code") != 0:
+		raise ValueError("Feishu contact API request failed")
+	return data
+
+
+def feishu_contact_headers(config):
+	data = feishu_contact_api(
+		"POST", "auth/v3/tenant_access_token/internal",
+		json={"app_id": config["app_id"], "app_secret": config["app_secret"]},
+	)
+	return {"Authorization": f"Bearer {data['tenant_access_token']}"}
+
+
+def feishu_avatar_url(config, open_id):
+	data = feishu_contact_api(
+		"GET", f"contact/v3/users/{open_id}",
+		headers=feishu_contact_headers(config), params={"user_id_type": "open_id"},
+	)
+	user = data["data"]["user"]
+	if user.get("open_id") != open_id:
+		raise ValueError("Unexpected Feishu contact identity")
+	return (user.get("avatar") or {}).get("avatar_240")
+
+
+def download_feishu_avatar(url):
+	parsed = urlsplit(url)
+	host = parsed.hostname or ""
+	if (
+		parsed.scheme != "https" or parsed.username or parsed.password or parsed.port not in (None, 443)
+		or not any(host == domain or host.endswith(f".{domain}") for domain in AVATAR_CDN_DOMAINS)
+	):
+		raise ValueError("Unrecognized Feishu avatar host")
+
+	content = bytearray()
+	with requests.get(url, timeout=8, allow_redirects=False, stream=True) as response:
+		response.raise_for_status()
+		if response.status_code != 200:
+			raise ValueError("Unexpected Feishu avatar response")
+		for chunk in response.iter_content(chunk_size=65536):
+			content.extend(chunk)
+			if len(content) > AVATAR_MAX_BYTES:
+				raise ValueError("Feishu avatar exceeds the size limit")
+
+	with Image.open(BytesIO(content)) as image:
+		extension = AVATAR_FORMATS.get(image.format)
+		if not extension or not all(0 < size <= AVATAR_SIZE for size in image.size):
+			raise ValueError("Unsupported Feishu avatar format or dimensions")
+		image.verify()
+	return bytes(content), extension
+
+
+def sync_feishu_avatar(config, open_id, account, avatar_url=None):
+	if not OPEN_ID.fullmatch(open_id) or account in {"Guest", "Administrator"}:
+		raise ValueError("Invalid Feishu avatar account")
+	bound_account = config["bindings"].get(open_id) if open_id in config["bindings"] else find_feishu_account(
+		feishu_identifier(config, open_id)
+	)
+	if account != bound_account:
+		raise ValueError("Feishu avatar identity does not match the ERPNext user")
+	if frappe.db.get_value("User", account, "user_image"):
+		return "existing"
+	url = avatar_url or feishu_avatar_url(config, open_id)
+	if not url:
+		return "missing"
+	content, extension = download_feishu_avatar(url)
+	# Lock the user row so a simultaneous upload cannot replace a custom avatar.
+	user = frappe.db.get_value("User", account, ["name", "user_image"], as_dict=True, for_update=True)
+	if not user:
+		raise ValueError("Feishu avatar user does not exist")
+	if user.user_image:
+		return "existing"
+	filename = f"feishu-avatar-{feishu_identifier(config, open_id)[:16]}.{extension}"
+	file = save_file(filename, content, "User", account, is_private=1, df="user_image")
+	if file.attached_to_doctype != "User" or file.attached_to_name != account or not file.is_private:
+		raise ValueError("Unexpected Feishu avatar attachment")
+	frappe.db.set_value("File", file.name, "owner", account, update_modified=False)
+	frappe.db.set_value("User", account, "user_image", file.file_url)
+	return "synced"
+
+
+def try_sync_feishu_avatar(config, open_id, account, avatar_url=None):
+	try:
+		result = sync_feishu_avatar(config, open_id, account, avatar_url)
+		frappe.db.commit()
+		return result
+	except Exception as error:
+		frappe.db.rollback()
+		# Record the type only: avatar URLs and API responses may contain private data.
+		frappe.logger("feishu_login").warning(
+			"Feishu avatar synchronization failed (%s)", type(error).__name__
+		)
+		return "failed"
+
+
+def feishu_contact_pages(path, headers, params):
+	params = dict(params, page_size=50)
+	while True:
+		data = feishu_contact_api("GET", path, headers=headers, params=params)["data"]
+		yield from data.get("items", [])
+		if not data.get("has_more"):
+			return
+		params["page_token"] = data["page_token"]
+
+
+def sync_feishu_directory_avatars():
+	"""Fill missing User images in the existing tenant's bound accounts."""
+	frappe.only_for("System Manager")
+	config = load_config()
+	headers = feishu_contact_headers(config)
+	departments = ["0"] + [
+		department["open_department_id"]
+		for department in feishu_contact_pages(
+			"contact/v3/departments/0/children", headers,
+			{"department_id_type": "open_department_id", "fetch_child": "true"},
+		)
+	]
+	directory = {}
+	for department in dict.fromkeys(departments):
+		for person in feishu_contact_pages(
+			"contact/v3/users/find_by_department",
+			headers,
+			{
+				"department_id": department,
+				"department_id_type": "open_department_id",
+				"user_id_type": "open_id",
+			},
+		):
+			directory[person["open_id"]] = person
+
+	counts = {
+		"directory_members": len(directory),
+		"synced": 0,
+		"existing": 0,
+		"missing": 0,
+		"failed": 0,
+		"no_user": 0,
+	}
+	for open_id, person in directory.items():
+		account = config["bindings"].get(open_id) if open_id in config["bindings"] else find_feishu_account(
+			feishu_identifier(config, open_id)
+		)
+		if not account or account in {"Guest", "Administrator"} or not frappe.db.exists("User", account):
+			counts["no_user"] += 1
+			continue
+		result = try_sync_feishu_avatar(
+			config, open_id, account, (person.get("avatar") or {}).get("avatar_240")
+		)
+		counts[result] += 1
+	return counts
+
+
+def feishu_registration_email(config, identity):
+	assigned_name = config.get("registration_email_names", {}).get(identity["open_id"])
+	if assigned_name is not None:
+		if isinstance(assigned_name, str) and EMAIL_NAME.fullmatch(assigned_name):
+			return f"{assigned_name}@{EMAIL_DOMAIN}"
+		return None
+
+	for field in ("en_name", "name"):
+		name = identity.get(field)
+		if not isinstance(name, str) or not ENGLISH_NAME.fullmatch(name.strip()):
+			continue
+		local_part = re.sub(r"[^a-z]", "", name.lower())
+		if EMAIL_NAME.fullmatch(local_part):
+			return f"{local_part}@{EMAIL_DOMAIN}"
+	return None
+
+
+def find_feishu_account(identifier):
+	accounts = frappe.get_all(
+		"User Social Login",
+		filters={"parenttype": "User", "provider": "feishu", "userid": identifier},
+		pluck="parent",
+		limit_page_length=2,
+	)
+	if len(accounts) > 1 or any(account in {"Guest", "Administrator"} for account in accounts):
+		frappe.throw(_("This Feishu account has no ERPNext access."), frappe.PermissionError)
+	return accounts[0] if accounts else None
+
+
+def feishu_pending_details(identity, identifier, user_record=None, reason=None):
+	return {
+		"display_name": feishu_display_name(identity),
+		"reference": f"feishu-{identifier[:12]}",
+		"registered_at": format_datetime(user_record.creation, "yyyy-MM-dd HH:mm") if user_record else None,
+		"reason": reason,
+	}
+
+
 def feishu_account(config, identity):
 	if not identity or identity.get("tenant_key") != config["tenant"]:
 		return None, None
@@ -142,32 +352,38 @@ def feishu_account(config, identity):
 		if not user or user in {"Guest", "Administrator"}:
 			return None, None
 		active = frappe.db.get_value("User", {"name": user, "enabled": 1, "user_type": "System User"}, "name")
+		if active:
+			try_sync_feishu_avatar(config, open_id, active)
 		return active, None
 
-	identifier = hashlib.sha256(json.dumps([config["app_id"], config["tenant"], open_id]).encode()).hexdigest()
-	account = f"feishu-{identifier[:40]}@erp-login.example"
-	identity_filter = {"parent": account, "parenttype": "User", "provider": "feishu", "userid": identifier}
-	registered = frappe.db.exists("User Social Login", identity_filter)
-	if not registered:
-		if frappe.db.exists("User", account):
-			return None, None
-		user = frappe.new_doc("User")
-		user.update({
-			"email": account,
-			"first_name": feishu_display_name(identity),
-			"enabled": 0,
-			"send_welcome_email": 0,
-		})
-		user.flags.no_welcome_mail = True
-		user.set_social_login_userid("feishu", userid=identifier)
-		try:
-			user.insert(ignore_permissions=True)
-		except frappe.DuplicateEntryError:
-			frappe.db.rollback()
-			if not frappe.db.exists("User Social Login", identity_filter):
-				return None, None
-		else:
-			frappe.db.commit()
+	identifier = feishu_identifier(config, open_id)
+	with frappe.cache.lock(frappe.cache.make_key(f"feishu-account:{identifier}"), timeout=60, blocking_timeout=10):
+		account = find_feishu_account(identifier)
+		if not account:
+			account = feishu_registration_email(config, identity)
+			if not account:
+				return None, feishu_pending_details(identity, identifier, reason="email_required")
+			if frappe.db.exists("User", account):
+				return None, feishu_pending_details(identity, identifier, reason="email_conflict")
+			user = frappe.new_doc("User")
+			user.update({
+				"email": account,
+				"first_name": feishu_display_name(identity),
+				"enabled": 0,
+				"send_welcome_email": 0,
+			})
+			user.flags.no_welcome_mail = True
+			user.set_social_login_userid("feishu", userid=identifier)
+			try:
+				user.insert(ignore_permissions=True)
+			except frappe.DuplicateEntryError:
+				frappe.db.rollback()
+				account = find_feishu_account(identifier)
+				if not account:
+					return None, feishu_pending_details(identity, identifier, reason="email_conflict")
+			else:
+				frappe.db.commit()
+		try_sync_feishu_avatar(config, open_id, account)
 
 	user_record = frappe.db.get_value("User", account, ["enabled", "user_type", "creation"], as_dict=True)
 	if not user_record:
@@ -175,11 +391,7 @@ def feishu_account(config, identity):
 	if user_record.enabled and user_record.user_type == "System User":
 		return account, None
 
-	return None, {
-		"display_name": feishu_display_name(identity),
-		"reference": f"feishu-{identifier[:12]}",
-		"registered_at": format_datetime(user_record.creation, "yyyy-MM-dd HH:mm"),
-	}
+	return None, feishu_pending_details(identity, identifier, user_record)
 
 
 def pending_account_page(details):

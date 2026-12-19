@@ -28,13 +28,25 @@
 		<section aria-labelledby="page-title">
 			<p class="brand">ERPNext</p>
 			<h1 id="page-title">飞书账号等待开通</h1>
+			{% if reason == 'email_required' %}
+			<p>飞书身份已验证。请联系 ERPNext 管理员确认英文名及企业邮箱，以完成账号登记。</p>
+			{% elif reason == 'email_conflict' %}
+			<p>飞书身份已验证。请联系 ERPNext 管理员确认企业邮箱，以完成账号登记。</p>
+			{% else %}
 			<p>飞书身份已验证。请联系 ERPNext 管理员启用账号并分配角色。</p>
+			{% endif %}
 			<dl class="details">
 				<div><dt>飞书姓名</dt><dd>{{ display_name | e }}</dd></div>
 				<div><dt>开通编号</dt><dd><code>{{ reference | e }}</code></dd></div>
+				{% if registered_at %}
 				<div><dt>首次登记</dt><dd>{{ registered_at | e }}</dd></div>
+				{% endif %}
 			</dl>
+			{% if reason %}
+			<p>把开通编号和飞书姓名发给管理员以便处理。</p>
+			{% else %}
 			<p>把开通编号发给管理员，可在用户列表中找到你的记录。</p>
+			{% endif %}
 			<div class="actions">
 				<a class="primary" href="{{ retry_url | e }}">已开通，重新登录</a>
 				<a href="/login">返回登录页</a>
