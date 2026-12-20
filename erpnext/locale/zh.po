@@ -13818,6 +13818,11 @@ msgstr "紧凑型物料打印(除单价与金额外其它字段在物料描述�
 msgid "Companies"
 msgstr "公司"
 
+#. Label of a Sidebar Item in the Setup sidebar
+#: erpnext/setup/sidebar/setup/setup.json:34
+msgid "Company"
+msgstr "公司"
+
 #: erpnext/public/js/setup_wizard.js:134
 msgid "Company Abbreviation"
 msgstr "公司简称"
@@ -27711,7 +27716,7 @@ msgstr ""
 #. Message shown when a Dashboard Chart has no data
 #: erpnext/accounts/dashboard_chart/bank_balance/bank_balance.json:8
 msgid "How much money sits in your bank accounts, month by month."
-msgstr ""
+msgstr "每月银行账户的资金余额。"
 
 #. Description of the Onboarding Step 'Enter the stock you have today'
 #: erpnext/stock/onboarding_step/create_opening_stock/create_opening_stock.json:5
@@ -38082,7 +38087,7 @@ msgstr "新成本中心名称"
 #. Label of a shortcut in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:144
 msgid "New Customer"
-msgstr ""
+msgstr "新建客户"
 
 #: erpnext/selling/report/customer_acquisition_and_loyalty/customer_acquisition_and_loyalty.py:33
 msgid "New Customer Revenue"
@@ -38128,12 +38133,12 @@ msgstr "新发票"
 #. Label of a shortcut in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:151
 msgid "New Item"
-msgstr ""
+msgstr "新建物料"
 
 #. Label of a shortcut in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:137
 msgid "New Journal Entry"
-msgstr ""
+msgstr "新建日记账凭证"
 
 #: erpnext/accounts/doctype/payment_reconciliation/payment_reconciliation.js:351
 msgid "New Journal Entry will be posted for the difference amount. The Posting Date can be modified."
@@ -38155,7 +38160,7 @@ msgstr "新备注"
 #. Label of a shortcut in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:130
 msgid "New Payment Entry"
-msgstr ""
+msgstr "新建收付款凭证"
 
 #: erpnext/public/js/sales_order_proforma.js:327
 msgid "New Proforma Invoice"
@@ -40465,7 +40470,7 @@ msgstr "打开待办"
 #. Label of a quick_list in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:101
 msgid "Open ToDos"
-msgstr ""
+msgstr "待办事项"
 
 #. Label of an action in the Onboarding Step 'Review your warehouses'
 #: erpnext/stock/onboarding_step/setup_warehouse/setup_warehouse.json:3
@@ -41348,12 +41353,12 @@ msgstr "订单"
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:50
 msgid "Orders to Bill"
-msgstr ""
+msgstr "待开票销售订单"
 
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:46
 msgid "Orders to Deliver"
-msgstr ""
+msgstr "待出货销售订单"
 
 #. Label of the organization_section (Section Break) field in DocType 'Lead'
 #. Label of the organization_details_section (Section Break) field in DocType
@@ -41828,7 +41833,7 @@ msgstr "逾期待付款"
 #. Label of a quick_list in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:96
 msgid "Overdue Sales Invoices"
-msgstr ""
+msgstr "逾期销售发票"
 
 #: erpnext/projects/report/project_summary/project_summary.py:151
 msgid "Overdue Tasks"
@@ -44236,12 +44241,12 @@ msgstr "付款"
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:42
 msgid "Payments Made"
-msgstr ""
+msgstr "已付款金额"
 
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:34
 msgid "Payments Received"
-msgstr ""
+msgstr "已收款金额"
 
 #: erpnext/accounts/doctype/pos_invoice/pos_invoice.js:337
 msgid "Payments could not be updated."
@@ -49706,17 +49711,17 @@ msgstr "采购"
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:38
 msgid "Purchases Billed"
-msgstr ""
+msgstr "已开票采购额"
 
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:58
 msgid "Purchases to Bill"
-msgstr ""
+msgstr "待开票采购订单"
 
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:54
 msgid "Purchases to Receive"
-msgstr ""
+msgstr "待入库采购订单"
 
 #: erpnext/public/js/supplier_overview.js:124
 msgid "Purchases vs Payments"
@@ -57705,7 +57710,7 @@ msgstr "在取消此销售订单之前必须删除销售发票 {0}"
 #. Label of a number card in the Home Workspace
 #: erpnext/setup/workspace/home/home.json:30
 msgid "Sales Invoiced"
-msgstr ""
+msgstr "已开票销售额"
 
 #. Label of the sales_monthly_history (Small Text) field in DocType 'Company'
 #: erpnext/setup/doctype/company/company.json:224
@@ -75599,7 +75604,7 @@ msgstr "您的邮箱已验证，预约已安排"
 #. Message shown when a Dashboard Chart has no data
 #: erpnext/accounts/dashboard_chart/profit_and_loss/profit_and_loss.json:8
 msgid "Your income and expenses over the year, and what's left as profit."
-msgstr ""
+msgstr "本年度的收入、支出及最终利润。"
 
 #. Message shown when a Dashboard Chart has no data
 #: erpnext/manufacturing/dashboard_chart/job_card_analysis/job_card_analysis.json:9
