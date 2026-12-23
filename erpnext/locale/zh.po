@@ -4486,7 +4486,7 @@ msgstr "行政助理"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:103
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:168
 msgid "Administrative Expenses"
-msgstr "行政费用"
+msgstr "管理费用"
 
 #: erpnext/setup/setup_wizard/data/designation.txt:3
 msgid "Administrative Officer"
@@ -6644,7 +6644,7 @@ msgstr "实际费用记账控制措施"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:10
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:10
 msgid "Application of Funds (Assets)"
-msgstr "资金(资产)使用"
+msgstr "资产"
 
 #: erpnext/templates/includes/order/order_taxes.html:75
 msgid "Applied Coupon Code"
@@ -12590,7 +12590,7 @@ msgstr "运营现金流"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:20
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:26
 msgid "Cash In Hand"
-msgstr "现款"
+msgstr "库存现金"
 
 #: erpnext/accounts/doctype/purchase_invoice/purchase_invoice.py:488
 msgid "Cash or Bank Account is mandatory for making payment entry"
@@ -15677,7 +15677,7 @@ msgstr "出货物料成本"
 #: erpnext/accounts/report/account_balance/account_balance.js:43
 #: erpnext/stock/doctype/item_default/item_default.json:178
 msgid "Cost of Goods Sold"
-msgstr "销货成本"
+msgstr "销售成本"
 
 #: erpnext/stock/doctype/stock_entry/stock_entry.py:1176
 msgid "Cost of Goods Sold Account in Items Table"
@@ -17498,7 +17498,7 @@ msgstr "客户地址和联系方式"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:159
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:269
 msgid "Customer Advances"
-msgstr "客户预付款"
+msgstr "预收客户款"
 
 #. Label of the customer_code (Small Text) field in DocType 'Item'
 #: erpnext/stock/doctype/item/item.json:867
@@ -22988,7 +22988,7 @@ msgstr "娱乐休闲"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:106
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:181
 msgid "Entertainment Expenses"
-msgstr "娱乐费用"
+msgstr "业务招待费"
 
 #. Label of the entity (Dynamic Link) field in DocType 'Service Level
 #. Agreement'
@@ -23032,7 +23032,7 @@ msgstr "凭证类型"
 #: erpnext/accounts/report/balance_sheet/balance_sheet.py:293
 #: erpnext/setup/setup_wizard/operations/install_fixtures.py:309
 msgid "Equity"
-msgstr "权益"
+msgstr "所有者权益"
 
 #. Label of the equity_or_liability_account (Link) field in DocType 'Share
 #. Transfer'
@@ -34716,12 +34716,12 @@ msgstr "借款开始日期和借款期限是保存发票贴现的必要条件"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:176
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:300
 msgid "Loans (Liabilities)"
-msgstr "借款（负债）"
+msgstr "借款"
 
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:25
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:36
 msgid "Loans and Advances (Assets)"
-msgstr "借款及预付款（资产）"
+msgstr "借出款项及预付款"
 
 #: erpnext/setup/setup_wizard/operations/install_fixtures.py:213
 msgid "Local"
@@ -45244,7 +45244,7 @@ msgstr "车间"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:57
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:97
 msgid "Plants and Machineries"
-msgstr "植物和机械设备"
+msgstr "厂房及机器设备"
 
 #: erpnext/stock/doctype/pick_list/pick_list.py:832
 msgid "Please Restock Items and Update the Pick List to continue. To discontinue, cancel the Pick List."
@@ -60278,6 +60278,10 @@ msgstr "固定资产折旧凭证号模板（日记账凭证）"
 msgid "Series is mandatory"
 msgstr "单据编号模板是必填字段"
 
+#: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:143
+msgid "Service"
+msgstr "服务"
+
 #. Label of the service_address (Small Text) field in DocType 'Warranty Claim'
 #: erpnext/support/doctype/warranty_claim/warranty_claim.json:325
 msgid "Service Address"
@@ -62097,7 +62101,7 @@ msgstr "发料和收料仓不同相同"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:152
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:254
 msgid "Source of Funds (Liabilities)"
-msgstr "资金来源（负债）"
+msgstr "负债"
 
 #: erpnext/stock/doctype/stock_entry/stock_entry.py:1223
 #: erpnext/stock/doctype/stock_entry/stock_entry.py:1239
@@ -62697,7 +62701,7 @@ msgstr "库存资产科目"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:36
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:59
 msgid "Stock Assets"
-msgstr "存货(资产)"
+msgstr "存货资产"
 
 #: erpnext/stock/report/item_price_stock/item_price_stock.py:39
 msgid "Stock Available"
@@ -65659,7 +65663,7 @@ msgstr "税额按每个物料行分别取整"
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:69
 #: erpnext/setup/setup_wizard/operations/taxes_setup.py:257
 msgid "Tax Assets"
-msgstr "所得税资产"
+msgstr "税项资产"
 
 #. Label of the sec_tax_breakup (Section Break) field in DocType 'POS Invoice'
 #. Label of the sec_tax_breakup (Section Break) field in DocType 'Purchase
@@ -72333,7 +72337,7 @@ msgstr "启用负库存时，若库存为负将禁用先进先出/移动平均�
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts.py:129
 #: erpnext/accounts/doctype/account/chart_of_accounts/verified/standard_chart_of_accounts_with_account_number.py:215
 msgid "Utility Expenses"
-msgstr "基础设施费用"
+msgstr "水电等公用事业费用"
 
 #. Label of the vat_accounts (Table) field in DocType 'South Africa VAT
 #. Settings'
