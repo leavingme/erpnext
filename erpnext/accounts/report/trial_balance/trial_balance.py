@@ -480,6 +480,8 @@ def prepare_data(accounts, filters, parent_children_map, company_currency):
 		if parent_children_map.get(d.account) and filters.get("show_net_values"):
 			prepare_opening_closing(d)
 
+		# Match the Chinese chart of accounts without changing tree or ledger keys.
+		label = _(d.account_name) if frappe.local.lang == "zh" else d.account_name
 		has_value = False
 		row = {
 			"account": d.name,
@@ -489,11 +491,9 @@ def prepare_data(accounts, filters, parent_children_map, company_currency):
 			"to_date": filters.to_date,
 			"currency": company_currency,
 			"is_group_account": d.is_group,
-			"acc_name": d.account_name,
+			"acc_name": label,
 			"acc_number": d.account_number,
-			"account_name": (
-				f"{d.account_number} - {d.account_name}" if d.account_number else d.account_name
-			),
+			"account_name": f"{d.account_number} - {label}" if d.account_number else label,
 		}
 
 		for key in value_fields:
