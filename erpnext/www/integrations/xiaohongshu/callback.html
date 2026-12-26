@@ -1,0 +1,17 @@
+{% extends "templates/web.html" %}
+{% block title %}小红书店铺授权{% endblock %}
+{% block page_content %}
+<div class="py-4">
+	<h1>小红书店铺授权</h1>
+	{% if ready %}
+	<p>确认将设置中的小红书店铺连接到恒泰 ERPNext。</p>
+	<form method="post" action="/api/method/erpnext.erpnext_integrations.doctype.xiaohongshu_settings.xiaohongshu_settings.finish_authorization">
+		<input type="hidden" name="csrf_token" value="{{ csrf | e }}">
+		<button class="btn btn-primary" type="submit">确认授权</button>
+	</form>
+	{% else %}
+	<p>请用 ERPNext 系统管理员账号发起店铺授权，并在同一浏览器完成小红书授权。</p>
+	<a class="btn btn-primary" href="{{ settings_route }}">小红书设置</a>
+	{% endif %}
+</div>
+{% endblock %}

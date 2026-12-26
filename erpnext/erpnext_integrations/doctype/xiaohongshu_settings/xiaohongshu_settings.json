@@ -1,0 +1,30 @@
+{
+ "doctype": "DocType",
+ "field_order": ["app_id", "app_secret", "seller_id"],
+ "fields": [
+  {
+   "fieldname": "app_id",
+   "fieldtype": "Data",
+   "label": "App ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "app_secret",
+   "fieldtype": "Password",
+   "label": "App Secret",
+   "reqd": 1
+  },
+  {
+   "fieldname": "seller_id",
+   "fieldtype": "Data",
+   "label": "小红书店铺 ID",
+   "reqd": 1
+  }
+ ],
+ "issingle": 1,
+ "modified": "2026-12-26 12:00:00.000000",
+ "module": "ERPNext Integrations",
+ "name": "Xiaohongshu Settings",
+ "owner": "Administrator",
+ "permissions": [{"read": 1, "role": "System Manager", "write": 1}]
+}
