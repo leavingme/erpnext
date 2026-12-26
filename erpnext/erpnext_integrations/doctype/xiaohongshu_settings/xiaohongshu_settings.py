@@ -41,10 +41,20 @@ def validate_sku_mapping(value):
 	except ValueError:
 		frappe.throw("SKU 映射必须为有效的 JSON 对象。")
 	if not isinstance(mapping, dict) or any(
-		not IDENTIFIER.fullmatch(sku) or not isinstance(item, str) or not item.strip()
-		for sku, item in mapping.items()
+		not IDENTIFIER.fullmatch(sku) or not is_valid_sku_mapping(entry) for sku, entry in mapping.items()
 	):
 		frappe.throw("SKU 映射须使用小红书 SKU ID 和 ERP 物料编码。")
+
+
+def is_valid_sku_mapping(entry):
+	if isinstance(entry, str):
+		return bool(entry.strip())
+	return (
+		isinstance(entry, dict)
+		and entry.keys() == {"item_code", "component_sku_id"}
+		and isinstance(entry["item_code"], str) and bool(entry["item_code"].strip())
+		and isinstance(entry["component_sku_id"], str) and bool(IDENTIFIER.fullmatch(entry["component_sku_id"]))
+	)
 
 
 def shop_settings(seller_id=None):

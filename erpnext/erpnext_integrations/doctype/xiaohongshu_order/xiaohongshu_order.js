@@ -14,7 +14,7 @@ frappe.ui.form.on("Xiaohongshu Order", {
 					frappe.msgprint(message.message || message.status);
 					frm.reload_doc();
 				});
-			} else if (!frm.doc.shipping_status && frm.doc.platform_status === 4) {
+			} else if (!frm.doc.shipping_status && frm.doc.platform_status === 4 && JSON.parse(frm.doc.items_json || "{}").logistics === "red_bonded") {
 				frm.add_custom_button("回传运单", async () => {
 					const { message } = await frappe.call({
 						method: `${fulfillment}.shipping_options`, type: "GET", args: { name: frm.doc.name },

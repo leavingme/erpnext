@@ -94,8 +94,11 @@ def review_status(order, sales_order):
 
 
 def mapped_warehouse(settings, order):
-	# The miya red_bonded route is configured against the confirmed ERP warehouse.
-	return settings.bonded_warehouse if order["logistics"] == "red_bonded" else None
+	if order["logistics"] == "red_bonded":
+		return settings.bonded_warehouse
+	if order["logistics"] == "red_auto":
+		return settings.get("self_ship_warehouse")
+	return None
 
 
 def save_order(settings, order_id, order):
@@ -188,15 +191,22 @@ def mapped_items(settings, order):
 	for item in order["items"]:
 		components = item["components"]
 		qty = item["qty"]
+		sku_id = item["sku_id"]
+		entry = mapping.get(sku_id)
+		if not xhs.is_valid_sku_mapping(entry):
+			frappe.throw(f"SKU {sku_id} 缺少有效 ERP 物料映射。")
+		item_code = entry["item_code"] if isinstance(entry, dict) else entry
+		component_sku_id = entry["component_sku_id"] if isinstance(entry, dict) else sku_id
 		if (
 			type(qty) is not int or qty <= 0 or len(components) != 1
-			or components[0]["sku_id"] != item["sku_id"] or components[0]["qty"] != qty
+			or components[0]["sku_id"] != component_sku_id or components[0]["qty"] != qty
 		):
-			frappe.throw(f"SKU {item['sku_id']} 为组合或数量不一致，需人工核对。")
-		item_code = mapping.get(item["sku_id"])
+			frappe.throw(f"SKU {sku_id} 的履约 SKU 或数量与映射不一致，需人工核对。")
 		item_filter = {"name": item_code, "disabled": 0, "is_sales_item": 1}
-		if not isinstance(item_code, str) or not frappe.db.exists("Item", item_filter):
-			frappe.throw(f"SKU {item['sku_id']} 缺少有效 ERP 物料映射。")
+		if not frappe.db.exists("Item", item_filter):
+			frappe.throw(f"SKU {sku_id} 缺少有效 ERP 物料映射。")
+		if isinstance(entry, dict) and not frappe.db.exists("Product Bundle", {"new_item_code": item_code, "disabled": 0}):
+			frappe.throw(f"SKU {sku_id} 需要已启用的 ERP 产品套装。")
 		rate = money(item["paid_cents"]) / qty
 		lines.append({"item_code": item_code, "qty": qty, "rate": rate, "price_list_rate": rate})
 	return lines

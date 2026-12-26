@@ -3,7 +3,7 @@
  "name": "Xiaohongshu Shop",
  "module": "ERPNext Integrations",
  "owner": "Administrator",
- "modified": "2026-12-26 19:15:00.000000",
+ "modified": "2026-12-26 19:40:00.000000",
  "autoname": "field:seller_id",
  "title_field": "shop_name",
  "field_order": [
@@ -13,6 +13,7 @@
   "company",
   "channel_customer",
   "bonded_warehouse",
+  "self_ship_warehouse",
   "sku_mapping"
  ],
  "fields": [
@@ -56,11 +57,17 @@
    "options": "Warehouse"
   },
   {
+   "fieldname": "self_ship_warehouse",
+   "fieldtype": "Link",
+   "label": "自主发货 ERP 仓库",
+   "options": "Warehouse"
+  },
+  {
    "fieldname": "sku_mapping",
    "fieldtype": "Code",
    "label": "SKU 与 ERP 物料映射",
    "options": "JSON",
-   "description": "使用小红书 SKU ID 作为键，ERP 物料编码作为值。"
+   "description": "使用小红书下单 SKU ID 作为键。单品可直接填 ERP 物料编码。履约 SKU 与下单 SKU 不同时，用 item_code 和 component_sku_id 指定已核对的 ERP 产品套装和小红书履约 SKU。"
   }
  ],
  "permissions": [
