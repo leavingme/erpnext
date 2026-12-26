@@ -506,7 +506,7 @@ class DeliveryNote(SellingController):
 			and frappe.session.user != "Administrator"
 			and not {"Stock User", "Stock Manager"}.intersection(frappe.get_roles())
 		):
-			frappe.throw("请由仓库人员核对实际出库数量和仓库后提交送货单。", frappe.PermissionError)
+			frappe.throw("请由仓库人员核对实际出库数量和仓库后提交销售出库单。", frappe.PermissionError)
 
 		self.validate_packed_qty()
 
