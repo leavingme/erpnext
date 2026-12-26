@@ -28,6 +28,16 @@ class XiaohongshuSettings(Document):
 			if not IDENTIFIER.fullmatch(value):
 				frappe.throw(f"{self.meta.get_label(field)} 格式无效。")
 			self.set(field, value)
+		if self.sku_mapping:
+			try:
+				mapping = json.loads(self.sku_mapping)
+			except ValueError:
+				frappe.throw("SKU 映射必须为有效的 JSON 对象。")
+			if not isinstance(mapping, dict) or any(
+				not IDENTIFIER.fullmatch(sku) or not isinstance(item, str) or not item.strip()
+				for sku, item in mapping.items()
+			):
+				frappe.throw("SKU 映射须使用小红书 SKU ID 和 ERP 物料编码。")
 
 
 def settings_and_secret():

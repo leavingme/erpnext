@@ -1,0 +1,97 @@
+{
+ "doctype": "DocType",
+ "name": "Xiaohongshu Order",
+ "module": "ERPNext Integrations",
+ "owner": "Administrator",
+ "modified": "2026-12-26 16:45:00.000000",
+ "sort_field": "order_date",
+ "sort_order": "DESC",
+ "search_fields": "order_id,review_status,sales_order",
+ "field_order": [
+  "order_id",
+  "seller_id",
+  "platform_status",
+  "review_status",
+  "order_date",
+  "warehouse",
+  "buyer_paid",
+  "merchant_receivable",
+  "sales_order",
+  "items_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "order_id",
+   "fieldtype": "Data",
+   "label": "平台订单号",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "seller_id",
+   "fieldtype": "Data",
+   "label": "小红书店铺 ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "platform_status",
+   "fieldtype": "Int",
+   "label": "平台订单状态码",
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_status",
+   "fieldtype": "Data",
+   "label": "处理状态",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "order_date",
+   "fieldtype": "Date",
+   "label": "下单日期",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "ERP 履约仓",
+   "read_only": 1,
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "buyer_paid",
+   "fieldtype": "Currency",
+   "label": "买家实付 (CNY)",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "merchant_receivable",
+   "fieldtype": "Currency",
+   "label": "平台返回商家应收 (CNY)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "ERP 销售订单",
+   "read_only": 1,
+   "options": "Sales Order",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "items_json",
+   "fieldtype": "Code",
+   "label": "商品与核对信息",
+   "read_only": 1,
+   "options": "JSON"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
