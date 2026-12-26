@@ -224,6 +224,22 @@ class TestSalesOrder(ERPNextTestSuite):
 		so.save()
 		self.assertEqual(so.skip_delivery_note, 0)
 
+	@ERPNextTestSuite.change_settings("Selling Settings", {"dn_required": "Yes"})
+	def test_dn_required_allows_invoicing_drop_ship_rows(self):
+		so = make_sales_order(
+			item_list=[
+				{
+					"item_code": "_Test Item",
+					"qty": 1,
+					"rate": 100,
+					"delivered_by_supplier": 1,
+					"supplier": "_Test Supplier",
+				}
+			]
+		)
+
+		make_sales_invoice(so.name).insert()
+
 	@ERPNextTestSuite.change_settings(
 		"Selling Settings", {"allow_multiple_items": 1, "allow_negative_rates_for_items": 1}
 	)
@@ -465,6 +481,26 @@ class TestSalesOrder(ERPNextTestSuite):
 
 		so.reload()
 		self.assertEqual(so.status, "Completed")
+
+	def test_update_items_sets_billing_status(self):
+		so = make_sales_order(qty=10)
+		si = make_sales_invoice(so.name)
+		si.items[0].qty = 8
+		si.submit()
+
+		trans_item = [
+			{
+				"docname": so.items[0].name,
+				"item_code": so.items[0].item_code,
+				"qty": 8,
+				"rate": so.items[0].rate,
+			}
+		]
+		update_child_qty_rate("Sales Order", json.dumps(trans_item), so.name)
+
+		so.reload()
+		self.assertEqual(so.per_billed, 100)
+		self.assertEqual(so.billing_status, "Fully Billed")
 
 	def test_make_sales_invoice_for_pending_qty_with_item_billing_allowance(self):
 		item = make_item(
@@ -1224,7 +1260,7 @@ class TestSalesOrder(ERPNextTestSuite):
 
 		self.assertRaisesRegex(
 			frappe.ValidationError,
-			"Group node warehouse",
+			"_Test Warehouse Group - _TC.* of item .*_Test Item 2.* is a group warehouse",
 			update_child_qty_rate,
 			"Sales Order",
 			get_trans_item("_Test Warehouse Group - _TC"),
@@ -2914,6 +2950,48 @@ class TestSalesOrder(ERPNextTestSuite):
 	@ERPNextTestSuite.change_settings(
 		"Accounts Settings", {"unlink_advance_payment_on_cancelation_of_order": 1}
 	)
+	def test_advance_paid_reset_on_sales_order_cancel(self):
+		from erpnext.accounts.doctype.payment_entry.test_payment_entry import get_payment_entry
+
+		so = make_sales_order()
+
+		pe = get_payment_entry("Sales Order", so.name, bank_account="_Test Bank - _TC")
+		pe.reference_no = "1"
+		pe.reference_date = nowdate()
+		pe.paid_amount = so.grand_total
+		pe.save(ignore_permissions=True)
+		pe.submit()
+
+		so.reload()
+		self.assertEqual(so.advance_paid, so.base_grand_total)
+		so.cancel()
+
+		so.reload()
+		self.assertEqual(so.advance_paid, 0)
+		self.assertEqual(so.advance_payment_status, "Not Requested")
+
+	@ERPNextTestSuite.change_settings(
+		"Accounts Settings", {"unlink_advance_payment_on_cancelation_of_order": 1}
+	)
+	def test_closed_sales_order_with_advance_cannot_be_cancelled(self):
+		from erpnext.accounts.doctype.payment_entry.test_payment_entry import get_payment_entry
+
+		so = make_sales_order()
+
+		pe = get_payment_entry("Sales Order", so.name, bank_account="_Test Bank - _TC")
+		pe.reference_no = "1"
+		pe.reference_date = nowdate()
+		pe.paid_amount = so.grand_total
+		pe.save(ignore_permissions=True)
+		pe.submit()
+
+		so.reload()
+		so.update_status("Closed")
+		self.assertRaises(frappe.ValidationError, so.cancel)
+
+	@ERPNextTestSuite.change_settings(
+		"Accounts Settings", {"unlink_advance_payment_on_cancelation_of_order": 1}
+	)
 	def test_advance_paid_upon_payment_cancellation(self):
 		from erpnext.accounts.doctype.payment_entry.test_payment_entry import get_payment_entry
 
@@ -3235,8 +3313,8 @@ class TestSalesOrder(ERPNextTestSuite):
 
 		si = create_sales_invoice(qty=10, uom="_Test UOM", do_not_save=1)
 		si.price_list = "_Test Price List"
+		# a rate of 0 entered with no discount is kept, not replaced by the price list rate
 		si.items[0].rate = 0
-		si.items[0].price_list_rate = 0
 		si.items[0].sales_order = so.name
 		si.items[0].so_detail = so.items[0].name
 		si.save()

@@ -6,6 +6,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.model.meta import get_field_precision
 from frappe.query_builder import Tuple
 from frappe.query_builder.functions import IfNull, Sum
 from frappe.utils import cint, cstr, flt, get_link_to_form, get_time, getdate, nowdate, nowtime
@@ -649,9 +650,20 @@ def validate_warehouse_company(warehouse, company):
 		)
 
 
-def is_group_warehouse(warehouse):
-	if frappe.db.get_value("Warehouse", warehouse, "is_group", cache=True):
-		frappe.throw(_("Group node warehouse is not allowed to select for transactions"))
+def is_group_warehouse(warehouse, item_code=None):
+	if not frappe.db.get_value("Warehouse", warehouse, "is_group", cache=True):
+		return
+
+	if item_code:
+		message = _(
+			"Warehouse {0} of item {1} is a group warehouse. Select a warehouse that is not a group."
+		).format(frappe.bold(warehouse), frappe.bold(item_code))
+	else:
+		message = _("Warehouse {0} is a group warehouse. Select a warehouse that is not a group.").format(
+			frappe.bold(warehouse)
+		)
+
+	frappe.throw(message, title=_("Group Warehouse"))
 
 
 def validate_disabled_warehouse(warehouse):
@@ -733,10 +745,12 @@ def add_additional_uom_columns(columns, result, include_uom, conversion_factors)
 
 	for row_idx, row in enumerate(result):
 		for convertible_col, data in convertible_column_map.items():
-			conversion_factor = conversion_factors.get(row.get("item_code")) or 1.0
+			conversion_factor = conversion_factors.get(row.get("item_code"))
 			for_type = data.for_type
 			value_before_conversion = row.get(convertible_col)
-			if for_type == "rate":
+			if not conversion_factor:
+				row[data.converted_col] = None
+			elif for_type == "rate":
 				row[data.converted_col] = flt(value_before_conversion) * conversion_factor
 			else:
 				row[data.converted_col] = flt(value_before_conversion) / conversion_factor
@@ -938,3 +952,7 @@ def get_default_stock_uom() -> str | None:
 	)
 
 	return next((uom for uom in acceptable_default_uoms if uom in available_default_uoms), None)
+
+
+def get_stock_value_precision() -> int:
+	return get_field_precision(frappe.get_meta("Stock Ledger Entry").get_field("stock_value"))
