@@ -16,6 +16,7 @@ SHOP_DOCTYPE = "Xiaohongshu Shop"
 SETTINGS_ROUTE = "/desk/xiaohongshu-settings"
 GATEWAY = "https://ark.xiaohongshu.com/ark/open_api/v3/common_controller"
 AUTHORIZATION_WINDOW = 900
+CALLBACK_WINDOW = 300
 REFRESH_WINDOW_MS = 30 * 60 * 1000
 TOKEN_FIELD = "shop_authorization"
 IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,80}")
@@ -100,6 +101,10 @@ def authorization_key(purpose):
 	return frappe.cache.make_key(f"xiaohongshu:{purpose}:{frappe.session.sid}")
 
 
+def authorization_session_lock():
+	return frappe.cache.lock(authorization_key("finish"), timeout=60, blocking_timeout=20)
+
+
 def browser_admin_required():
 	frappe.only_for("System Manager")
 	if not frappe.request or frappe.request.cookies.get("sid") != frappe.session.sid:
@@ -110,12 +115,16 @@ def browser_admin_required():
 def begin_authorization(seller_id=None):
 	browser_admin_required()
 	settings, _ = settings_and_secret(seller_id)
-	frappe.cache.delete(authorization_key("code"))
-	frappe.cache.set(
-		authorization_key("pending"),
-		f"{settings.app_id}:{settings.seller_id}",
-		ex=AUTHORIZATION_WINDOW,
-	)
+	try:
+		with authorization_session_lock():
+			frappe.cache.delete(authorization_key("code"), authorization_key("completed"))
+			frappe.cache.set(
+				authorization_key("pending"),
+				f"{settings.app_id}:{settings.seller_id}",
+				ex=AUTHORIZATION_WINDOW,
+			)
+	except LockError:
+		frappe.throw("小红书授权正在处理中，请稍后重试。")
 	return {"seller_id": settings.seller_id, "shop_name": settings.get("shop_name") or settings.seller_id}
 
 
@@ -126,7 +135,7 @@ def stage_authorization(code):
 	if not frappe.cache.exists(authorization_key("pending"), shared=True):
 		return False
 	# Keep the authorization code out of the HTML and the confirmation request.
-	frappe.cache.set(authorization_key("code"), code, ex=300)
+	frappe.cache.set(authorization_key("code"), code, ex=CALLBACK_WINDOW)
 	return True
 
 
@@ -173,23 +182,31 @@ def load_authorization(settings):
 @frappe.whitelist(methods=["POST"])
 def finish_authorization():
 	browser_admin_required()
-	pending = frappe.cache.getdel(authorization_key("pending"))
-	code = frappe.cache.getdel(authorization_key("code"))
-	if not pending or not code:
-		frappe.throw("授权已过期，请重新发起授权。")
-	app_id, seller_id = pending.decode().split(":", 1)
-	settings, secret = settings_and_secret(seller_id)
-	if settings.app_id != app_id or settings.seller_id != seller_id:
-		frappe.throw("授权已过期或店铺设置已变更，请重新发起授权。")
 	try:
-		with token_lock(seller_id):
-			data = request_gateway(settings.app_id, secret, "oauth.getAccessToken", code=code.decode())
-			store_authorization(settings, data)
-			frappe.db.commit()
+		with authorization_session_lock():
+			completed = frappe.cache.get(authorization_key("completed"))
+			if completed:
+				return redirect(completed.decode(), code=303)
+
+			pending = frappe.cache.getdel(authorization_key("pending"))
+			code = frappe.cache.getdel(authorization_key("code"))
+			if not pending or not code:
+				frappe.throw("授权已过期，请重新发起授权。")
+			app_id, seller_id = pending.decode().split(":", 1)
+			settings, secret = settings_and_secret(seller_id)
+			if settings.app_id != app_id or settings.seller_id != seller_id:
+				frappe.throw("授权已过期或店铺设置已变更，请重新发起授权。")
+			with token_lock(seller_id):
+				data = request_gateway(settings.app_id, secret, "oauth.getAccessToken", code=code.decode())
+				store_authorization(settings, data)
+				frappe.db.commit()
+			shop_route = SETTINGS_ROUTE
+			if settings.doctype == SHOP_DOCTYPE:
+				shop_route = f"/desk/xiaohongshu-shop/{seller_id}"
+			frappe.cache.set(authorization_key("completed"), shop_route, ex=CALLBACK_WINDOW)
+			return redirect(shop_route, code=303)
 	except LockError:
 		frappe.throw("小红书授权正在处理中，请重新发起授权。")
-	shop_route = f"/desk/xiaohongshu-shop/{seller_id}" if settings.doctype == SHOP_DOCTYPE else SETTINGS_ROUTE
-	return redirect(shop_route, code=303)
 
 
 @frappe.whitelist(methods=["GET"])

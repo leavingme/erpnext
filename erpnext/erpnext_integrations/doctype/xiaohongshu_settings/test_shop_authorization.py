@@ -1,6 +1,7 @@
 import json
+from contextlib import nullcontext
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 
@@ -40,3 +41,27 @@ class TestXiaohongshuShopAuthorization(TestCase):
 			with self.assertRaises(frappe.ValidationError):
 				xhs.store_authorization(self.other, {"sellerId": "miya"})
 			set_password.assert_not_called()
+
+	def test_duplicate_confirmation_returns_the_original_redirect(self):
+		self.other.app_id = "shared"
+		state = {"pending": b"shared:trueplex", "code": b"code-test"}
+		cache = Mock(
+			get=Mock(side_effect=state.get), getdel=Mock(side_effect=state.pop),
+			set=Mock(side_effect=lambda key, value, **kwargs: state.update({key: value.encode()})),
+		)
+		with (
+			patch.object(frappe, "cache", cache),
+			patch.object(frappe, "db", Mock()),
+			patch.object(xhs, "browser_admin_required"),
+			patch.object(xhs, "authorization_key", side_effect=lambda purpose: purpose),
+			patch.object(xhs, "authorization_session_lock", side_effect=nullcontext),
+			patch.object(xhs, "token_lock", side_effect=lambda seller_id: nullcontext()),
+			patch.object(xhs, "settings_and_secret", return_value=(self.other, "app-secret")),
+			patch.object(xhs, "request_gateway") as gateway,
+			patch.object(xhs, "store_authorization"),
+		):
+			first = xhs.finish_authorization()
+			retry = xhs.finish_authorization()
+			self.assertEqual((first.status_code, first.location), (303, "/desk/xiaohongshu-shop/trueplex"))
+			self.assertEqual((retry.status_code, retry.location), (first.status_code, first.location))
+			gateway.assert_called_once()
