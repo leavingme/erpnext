@@ -231,8 +231,44 @@ class Item(Document):
 			else:
 				self.set_opening_stock()
 
+	def validate_hengtai_specification(self):
+		# Only sites opting in through the mandatory Item field use this naming convention.
+		field = self.meta.get_field("custom_specification")
+		if not field or not field.reqd:
+			return
+
+		name = (self.item_name or "").strip()
+		spec = (self.get("custom_specification") or "").strip()
+		if not name or name == (self.item_code or "").strip():
+			frappe.throw("请填写商品名称，不能只填写物料编码。")
+		if not spec:
+			frappe.throw("请填写规格，例如 200ml、100g 或套。")
+
+		def has_suffix(text, suffix):
+			if not suffix or not text.lower().endswith(suffix.lower()):
+				return False
+			prefix = text[: -len(suffix)]
+			return bool(prefix) and not (prefix[-1].isdigit() and suffix[0].isdigit())
+
+		self.custom_specification = spec
+		previous = self.get_doc_before_save()
+		if previous and previous.item_name == self.item_name:
+			if previous.custom_specification == spec:
+				return
+			old = previous.custom_specification
+			if has_suffix(name, old):
+				name = name[: -len(old)].rstrip()
+			elif not has_suffix(name, spec):
+				frappe.throw("原名称中的规格无法自动替换，请同步修改商品名称。")
+
+		# Sales, purchasing, inventory and printing all consume the same item_name.
+		if not has_suffix(name, spec):
+			name = f"{name} {spec}"
+		self.item_name = name
+
 	def validate(self):
 		self.opening_stock = flt(self.opening_stock)
+		self.validate_hengtai_specification()
 		if not self.item_name:
 			self.item_name = self.item_code
 
