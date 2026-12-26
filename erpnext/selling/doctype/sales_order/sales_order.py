@@ -619,6 +619,29 @@ class SalesOrder(SellingController):
 		if self.get("reserve_stock") and not self.get("is_subcontracted"):
 			self._create_stock_reservation_entries()
 
+		if frappe.conf.get("hengtai_auto_delivery") and self.order_type == "Sales":
+			self.create_hengtai_delivery_draft()
+
+	def create_hengtai_delivery_draft(self):
+		# on_submit already holds the order row lock. Keep both documents in one transaction.
+		if not any(d.qty > 0 and not d.delivered_by_supplier for d in self.items):
+			return
+		if frappe.db.exists(
+			"Delivery Note Item", {"against_sales_order": self.name, "docstatus": ["<", 2]}
+		):
+			return
+
+		# The submit request must not inherit a partial selection from a mapping dialog.
+		args, selected = frappe.flags.args, frappe.flags.selected_children
+		try:
+			frappe.flags.args = frappe.flags.selected_children = None
+			draft = make_delivery_note(self.name, kwargs={"for_reserved_stock": self.get("reserve_stock")})
+		finally:
+			frappe.flags.args, frappe.flags.selected_children = args, selected
+
+		if draft and draft.items:
+			draft.insert()
+
 	def delete_removed_delivery_schedule_items(self):
 		items = [d.name for d in self.get("items")]
 		doctype = frappe.qb.DocType("Delivery Schedule Item")

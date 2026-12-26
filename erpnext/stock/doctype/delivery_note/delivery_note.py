@@ -499,6 +499,15 @@ class DeliveryNote(SellingController):
 				d.projected_qty = flt(bin_data.projected_qty)
 
 	def on_submit(self):
+		if (
+			frappe.conf.get("hengtai_auto_delivery")
+			and not self.is_return
+			and any(row.against_sales_order for row in self.items)
+			and frappe.session.user != "Administrator"
+			and not {"Stock User", "Stock Manager"}.intersection(frappe.get_roles())
+		):
+			frappe.throw("请由仓库人员核对实际出库数量和仓库后提交送货单。", frappe.PermissionError)
+
 		self.validate_packed_qty()
 
 		# Check for Approving Authority
