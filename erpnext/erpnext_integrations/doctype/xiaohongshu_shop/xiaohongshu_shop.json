@@ -1,0 +1,81 @@
+{
+ "doctype": "DocType",
+ "name": "Xiaohongshu Shop",
+ "module": "ERPNext Integrations",
+ "owner": "Administrator",
+ "modified": "2026-12-26 19:40:00.000000",
+ "autoname": "field:seller_id",
+ "title_field": "shop_name",
+ "field_order": [
+  "shop_name",
+  "seller_id",
+  "order_section",
+  "company",
+  "channel_customer",
+  "bonded_warehouse",
+  "self_ship_warehouse",
+  "sku_mapping"
+ ],
+ "fields": [
+  {
+   "fieldname": "shop_name",
+   "fieldtype": "Data",
+   "label": "店铺名称",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "seller_id",
+   "fieldtype": "Data",
+   "label": "小红书店铺 ID",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "order_section",
+   "fieldtype": "Section Break",
+   "label": "订单同步"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "销售公司",
+   "options": "Company"
+  },
+  {
+   "fieldname": "channel_customer",
+   "fieldtype": "Link",
+   "label": "渠道归集客户",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "bonded_warehouse",
+   "fieldtype": "Link",
+   "label": "保税履约 ERP 仓库",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "self_ship_warehouse",
+   "fieldtype": "Link",
+   "label": "自主发货 ERP 仓库",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "sku_mapping",
+   "fieldtype": "Code",
+   "label": "SKU 与 ERP 物料映射",
+   "options": "JSON",
+   "description": "使用小红书下单 SKU ID 作为键。单品可直接填 ERP 物料编码。履约 SKU 与下单 SKU 不同时，用 item_code 和 component_sku_id 指定已核对的 ERP 产品套装和小红书履约 SKU。"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "create": 1,
+   "write": 1
+  }
+ ]
+}

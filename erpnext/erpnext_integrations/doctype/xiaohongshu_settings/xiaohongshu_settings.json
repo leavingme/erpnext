@@ -1,0 +1,75 @@
+{
+ "doctype": "DocType",
+ "field_order": [
+  "app_id",
+  "app_secret",
+  "seller_id",
+  "order_section",
+  "company",
+  "channel_customer",
+  "bonded_warehouse",
+  "sku_mapping"
+ ],
+ "fields": [
+  {
+   "fieldname": "app_id",
+   "fieldtype": "Data",
+   "label": "App ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "app_secret",
+   "fieldtype": "Password",
+   "label": "App Secret",
+   "reqd": 1
+  },
+  {
+   "fieldname": "seller_id",
+   "fieldtype": "Data",
+   "label": "小红书店铺 ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "order_section",
+   "fieldtype": "Section Break",
+   "label": "订单同步"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "销售公司",
+   "options": "Company"
+  },
+  {
+   "fieldname": "channel_customer",
+   "fieldtype": "Link",
+   "label": "渠道归集客户",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "bonded_warehouse",
+   "fieldtype": "Link",
+   "label": "保税履约 ERP 仓库",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "sku_mapping",
+   "fieldtype": "Code",
+   "label": "SKU 与 ERP 物料映射",
+   "options": "JSON",
+   "description": "使用小红书 SKU ID 作为键，ERP 物料编码作为值。"
+  }
+ ],
+ "issingle": 1,
+ "modified": "2026-12-26 16:45:00.000000",
+ "module": "ERPNext Integrations",
+ "name": "Xiaohongshu Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ]
+}
