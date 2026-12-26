@@ -2,6 +2,46 @@ frappe.ui.form.on("Xiaohongshu Order", {
 	refresh(frm) {
 		if (frm.doc.sales_order) {
 			frm.add_custom_button("打开销售订单", () => frappe.set_route("Form", "Sales Order", frm.doc.sales_order));
+			const fulfillment = "erpnext.erpnext_integrations.doctype.xiaohongshu_order.fulfillment";
+			if (frm.doc.delivery_note) {
+				frm.add_custom_button("打开销售出库单", () => frappe.set_route("Form", "Delivery Note", frm.doc.delivery_note));
+			}
+			if (frm.doc.shipping_status === "待平台核对") {
+				frm.add_custom_button("查询回传结果", async () => {
+					const { message } = await frappe.call({
+						method: `${fulfillment}.reconcile_waybill`, args: { name: frm.doc.name }, freeze: true,
+					});
+					frappe.msgprint(message.message || message.status);
+					frm.reload_doc();
+				});
+			} else if (!frm.doc.shipping_status && frm.doc.platform_status === 4) {
+				frm.add_custom_button("回传运单", async () => {
+					const { message } = await frappe.call({
+						method: `${fulfillment}.shipping_options`, type: "GET", args: { name: frm.doc.name },
+					});
+					if (!message.notes.length) {
+						frappe.msgprint("请从关联销售订单提交整单销售出库单，并在运输信息填写实际运单号。");
+						return;
+					}
+					const carriers = Object.entries(message.carriers).map(([code, label]) => `${code} | ${label}`);
+					frappe.prompt([
+						{ fieldname: "delivery_note", label: "销售出库单", fieldtype: "Select", options: ["", ...message.notes.map(note => note.name)], reqd: 1 },
+						{ fieldname: "carrier", label: "实际快递公司", fieldtype: "Select", options: ["", ...carriers], reqd: 1 },
+					], (values) => {
+						const note = message.notes.find(row => row.name === values.delivery_note);
+						const waybill = frappe.utils.escape_html(note.lr_no);
+						const carrier = frappe.utils.escape_html(values.carrier);
+						frappe.confirm(`确认包裹已交运，并将 ${carrier} 的运单 ${waybill} 回传小红书？`, async () => {
+							const { message: result } = await frappe.call({
+								method: `${fulfillment}.send_waybill`, freeze: true,
+								args: { name: frm.doc.name, delivery_note: note.name, carrier_code: values.carrier.split(" | ")[0] },
+							});
+							frappe.msgprint(result.message || result.status);
+							frm.reload_doc();
+						});
+					}, "选择要回传的出库单和快递公司", "核对运单");
+				});
+			}
 			return;
 		}
 		const history = frm.doc.review_status === "已履约历史单";

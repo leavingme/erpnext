@@ -48,7 +48,7 @@ def settings_and_secret():
 	return settings, secret
 
 
-def request_gateway(app_id, secret, method, **parameters):
+def request_gateway(app_id, secret, method, *, require_data=True, **parameters):
 	timestamp = str(int(time.time()))
 	version = "2.0"
 	signed = f"{method}?appId={app_id}&timestamp={timestamp}&version={version}{secret}"
@@ -74,9 +74,9 @@ def request_gateway(app_id, secret, method, **parameters):
 		if re.fullmatch(r"-?\d{1,12}", code):
 			frappe.throw(f"小红书接口 {method} 返回错误码 {code}。")
 		frappe.throw(f"小红书接口 {method} 调用失败。")
-	if not isinstance(result.get("data"), dict):
+	if require_data and not isinstance(result.get("data"), dict):
 		frappe.throw("小红书接口返回的数据为空或格式异常。")
-	return result["data"]
+	return result.get("data")
 
 
 def authorization_key(purpose):

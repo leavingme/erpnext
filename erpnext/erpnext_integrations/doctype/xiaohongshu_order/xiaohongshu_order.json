@@ -3,7 +3,7 @@
  "name": "Xiaohongshu Order",
  "module": "ERPNext Integrations",
  "owner": "Administrator",
- "modified": "2026-12-26 16:45:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "sort_field": "order_date",
  "sort_order": "DESC",
  "search_fields": "order_id,review_status,sales_order",
@@ -17,7 +17,13 @@
   "buyer_paid",
   "merchant_receivable",
   "sales_order",
-  "items_json"
+  "items_json",
+  "shipping_section",
+  "delivery_note",
+  "shipping_status",
+  "carrier_code",
+  "waybill_no",
+  "shipping_confirmed_at"
  ],
  "fields": [
   {
@@ -86,6 +92,43 @@
    "label": "商品与核对信息",
    "read_only": 1,
    "options": "JSON"
+  },
+  {
+   "fieldname": "shipping_section",
+   "fieldtype": "Section Break",
+   "label": "销售出库与运单回传"
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "ERP 销售出库单",
+   "options": "Delivery Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shipping_status",
+   "fieldtype": "Data",
+   "label": "运单回传状态",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "carrier_code",
+   "fieldtype": "Data",
+   "label": "小红书快递公司编码",
+   "read_only": 1
+  },
+  {
+   "fieldname": "waybill_no",
+   "fieldtype": "Data",
+   "label": "运单号",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shipping_confirmed_at",
+   "fieldtype": "Datetime",
+   "label": "平台确认时间",
+   "read_only": 1
   }
  ],
  "permissions": [
