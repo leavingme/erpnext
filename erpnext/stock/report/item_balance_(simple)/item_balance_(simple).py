@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
+from collections import Counter
+
 import frappe
 from frappe import _
 
@@ -8,7 +10,33 @@ from erpnext.stock.doctype.company_restriction.company_restriction import get_al
 
 
 def execute(filters=None):
-	return get_columns(), get_data()
+	columns, rows = get_columns(), get_data()
+	if rows and "safety_stock" in rows[0]:
+		# Aggregate only rows the current user may see, before the report framework filters again.
+		from frappe.desk.query_report import get_filtered_data
+
+		rows = get_filtered_data("Bin", columns, rows, frappe.session.user)
+		set_stock_status(rows)
+	return columns, rows
+
+
+def set_stock_status(rows):
+	totals = Counter()
+	for row in rows:
+		if row.actual_qty is None:
+			row.actual_qty = 0
+		totals[row.item_code] += row.actual_qty
+
+	zh = frappe.lang == "zh"
+	for row in rows:
+		row.stock_status = ""
+		if (row.safety_stock or 0) <= 0:
+			continue
+		if totals[row.item_code] < row.safety_stock:
+			row.stock_status = "库存不足" if zh else _("Low Stock")
+			row.__low_stock = True
+		else:
+			row.stock_status = "正常" if zh else _("Normal")
 
 
 def get_columns():
@@ -36,6 +64,13 @@ def get_columns():
 				"fieldtype": "Link",
 				"options": "Warehouse",
 				"width": 185,
+			},
+			{"label": _("Safety Stock"), "fieldname": "safety_stock", "fieldtype": "Float", "width": 100},
+			{
+				"label": "库存状态（合计）" if frappe.lang == "zh" else _("Stock Status (Total)"),
+				"fieldname": "stock_status",
+				"fieldtype": "Data",
+				"width": 150,
 			},
 		]
 
@@ -66,7 +101,7 @@ def get_data():
 	item = frappe.qb.DocType("Item")
 	bin_table = frappe.qb.DocType("Bin")
 	has_spec = frappe.get_meta("Item").has_field("custom_specification")
-	details = [item.custom_specification] if has_spec else [item.item_group, item.description]
+	details = [item.custom_specification, item.safety_stock] if has_spec else [item.item_group, item.description]
 	query = (
 		frappe.qb.from_(item)
 		.left_join(bin_table)
