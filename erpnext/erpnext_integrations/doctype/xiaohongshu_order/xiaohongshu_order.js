@@ -14,7 +14,8 @@ frappe.ui.form.on("Xiaohongshu Order", {
 					frappe.msgprint(message.message || message.status);
 					frm.reload_doc();
 				});
-			} else if (!frm.doc.shipping_status && frm.doc.platform_status === 4 && JSON.parse(frm.doc.items_json || "{}").logistics === "red_bonded") {
+			} else if (!frm.doc.shipping_status && frm.doc.platform_status === 4
+				&& ["red_bonded", "red_auto"].includes(JSON.parse(frm.doc.items_json || "{}").logistics)) {
 				frm.add_custom_button("回传运单", async () => {
 					const { message } = await frappe.call({
 						method: `${fulfillment}.shipping_options`, type: "GET", args: { name: frm.doc.name },
@@ -27,14 +28,25 @@ frappe.ui.form.on("Xiaohongshu Order", {
 					frappe.prompt([
 						{ fieldname: "delivery_note", label: "销售出库单", fieldtype: "Select", options: ["", ...message.notes.map(note => note.name)], reqd: 1 },
 						{ fieldname: "carrier", label: "实际快递公司", fieldtype: "Select", options: ["", ...carriers], reqd: 1 },
-					], (values) => {
-						const note = message.notes.find(row => row.name === values.delivery_note);
-						const waybill = frappe.utils.escape_html(note.lr_no);
-						const carrier = frappe.utils.escape_html(values.carrier);
-						frappe.confirm(`确认包裹已交运，并将 ${carrier} 的运单 ${waybill} 回传小红书？`, async () => {
+					], async (values) => {
+						const { message: verified } = await frappe.call({
+							method: `${fulfillment}.verify_delivery_note`, type: "GET",
+							args: { name: frm.doc.name, delivery_note: values.delivery_note }, freeze: true,
+						});
+						const escape = frappe.utils.escape_html;
+						const carrier = escape(values.carrier);
+						const waybill = escape(verified.waybill);
+						const warehouse = escape(verified.warehouse);
+						const packed = verified.packed_items.map(row =>
+							`${escape(row.item_code)} × ${escape(String(row.qty))} ${escape(row.uom)}`
+						).join("、");
+						const details = [`出库仓 ${warehouse}`];
+						if (verified.transporter_name) details.push(`出库单承运商 ${escape(verified.transporter_name)}`);
+						if (packed) details.push(`套装出库明细 ${packed}`);
+						frappe.confirm(`${details.join("<br>")}<br>确认包裹已交运，并将 ${carrier} 的运单 ${waybill} 回传小红书？`, async () => {
 							const { message: result } = await frappe.call({
 								method: `${fulfillment}.send_waybill`, freeze: true,
-								args: { name: frm.doc.name, delivery_note: note.name, carrier_code: values.carrier.split(" | ")[0] },
+								args: { name: frm.doc.name, delivery_note: values.delivery_note, carrier_code: values.carrier.split(" | ")[0] },
 							});
 							frappe.msgprint(result.message || result.status);
 							frm.reload_doc();
