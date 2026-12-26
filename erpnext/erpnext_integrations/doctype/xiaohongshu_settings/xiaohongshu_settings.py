@@ -95,7 +95,7 @@ def stage_authorization(code):
 	if not isinstance(code, str) or not AUTHORIZATION_CODE.fullmatch(code):
 		return False
 	browser_admin_required()
-	if not frappe.cache.exists(authorization_key("pending")):
+	if not frappe.cache.exists(authorization_key("pending"), shared=True):
 		return False
 	# Keep the authorization code out of the HTML and the confirmation request.
 	frappe.cache.set(authorization_key("code"), code, ex=300)
@@ -104,7 +104,8 @@ def stage_authorization(code):
 
 def has_staged_authorization():
 	return bool(
-		frappe.cache.exists(authorization_key("pending")) and frappe.cache.exists(authorization_key("code"))
+		frappe.cache.exists(authorization_key("pending"), shared=True)
+		and frappe.cache.exists(authorization_key("code"), shared=True)
 	)
 
 
