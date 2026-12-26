@@ -19,7 +19,9 @@ def get_context(context):
 	code = frappe.request.args.get("code")
 	if code and xhs.stage_authorization(code):
 		frappe.local.flags.redirect_location = "/integrations/xiaohongshu/callback"
-		raise frappe.Redirect
+		raise frappe.Redirect(302)
 	if not code and xhs.has_staged_authorization():
-		context.ready = True
-		context.csrf = get_csrf_token()
+		context.shop = xhs.staged_shop_label()
+		if context.shop:
+			context.ready = True
+			context.csrf = get_csrf_token()

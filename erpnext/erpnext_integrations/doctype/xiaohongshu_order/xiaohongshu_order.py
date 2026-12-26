@@ -131,7 +131,7 @@ def platform_date(milliseconds):
 
 
 @frappe.whitelist(methods=["POST"])
-def sync_orders(start_time=None, end_time=None):
+def sync_orders(start_time=None, end_time=None, seller_id=None):
 	frappe.only_for("System Manager")
 	if (start_time is None) != (end_time is None):
 		frappe.throw("请同时填写开始和结束时间。")
@@ -142,7 +142,7 @@ def sync_orders(start_time=None, end_time=None):
 	if not 0 < end - start <= 86400:
 		frappe.throw("请使用不超过 24 小时的订单创建时间范围。")
 
-	settings, secret = xhs.settings_and_secret()
+	settings, secret = xhs.settings_and_secret(seller_id)
 	token = xhs.get_access_token(settings, secret)
 	result = {"received": 0, "created": 0, "existing": 0, "orders": []}
 	order_ids = set()
@@ -205,14 +205,14 @@ def mapped_items(settings, order):
 @frappe.whitelist(methods=["POST"])
 def make_sales_order(name, historical=False):
 	frappe.only_for("System Manager")
-	settings = frappe.get_single(xhs.DOCTYPE)
 	# Lock the source row until the draft and its link are both committed.
 	source_row = frappe.db.get_value(
 		DOCTYPE, name, ["seller_id", "sales_order", "items_json", "order_id", "order_date"],
 		as_dict=True, for_update=True,
 	)
-	if not source_row or source_row.seller_id != settings.seller_id:
-		frappe.throw("小红书订单不在当前授权店铺。")
+	if not source_row:
+		frappe.throw("小红书订单不存在。")
+	settings = xhs.shop_settings(source_row.seller_id)
 	if source_row.sales_order:
 		return {"sales_order": source_row.sales_order, "created": False}
 

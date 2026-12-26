@@ -12,6 +12,7 @@ from frappe.model.document import Document
 from frappe.utils.password import get_decrypted_password, set_encrypted_password
 
 DOCTYPE = "Xiaohongshu Settings"
+SHOP_DOCTYPE = "Xiaohongshu Shop"
 SETTINGS_ROUTE = "/desk/xiaohongshu-settings"
 GATEWAY = "https://ark.xiaohongshu.com/ark/open_api/v3/common_controller"
 AUTHORIZATION_WINDOW = 900
@@ -28,20 +29,36 @@ class XiaohongshuSettings(Document):
 			if not IDENTIFIER.fullmatch(value):
 				frappe.throw(f"{self.meta.get_label(field)} 格式无效。")
 			self.set(field, value)
-		if self.sku_mapping:
-			try:
-				mapping = json.loads(self.sku_mapping)
-			except ValueError:
-				frappe.throw("SKU 映射必须为有效的 JSON 对象。")
-			if not isinstance(mapping, dict) or any(
-				not IDENTIFIER.fullmatch(sku) or not isinstance(item, str) or not item.strip()
-				for sku, item in mapping.items()
-			):
-				frappe.throw("SKU 映射须使用小红书 SKU ID 和 ERP 物料编码。")
+		validate_sku_mapping(self.sku_mapping)
 
 
-def settings_and_secret():
-	settings = frappe.get_single(DOCTYPE)
+def validate_sku_mapping(value):
+	if not value:
+		return
+	try:
+		mapping = json.loads(value)
+	except ValueError:
+		frappe.throw("SKU 映射必须为有效的 JSON 对象。")
+	if not isinstance(mapping, dict) or any(
+		not IDENTIFIER.fullmatch(sku) or not isinstance(item, str) or not item.strip()
+		for sku, item in mapping.items()
+	):
+		frappe.throw("SKU 映射须使用小红书 SKU ID 和 ERP 物料编码。")
+
+
+def shop_settings(seller_id=None):
+	default = frappe.get_single(DOCTYPE)
+	if seller_id is None or seller_id == default.seller_id:
+		return default
+	if not isinstance(seller_id, str) or not IDENTIFIER.fullmatch(seller_id):
+		frappe.throw("小红书店铺 ID 格式无效。")
+	shop = frappe.get_doc(SHOP_DOCTYPE, seller_id)
+	shop.app_id = default.app_id
+	return shop
+
+
+def settings_and_secret(seller_id=None):
+	settings = shop_settings(seller_id)
 	secret = get_decrypted_password(DOCTYPE, DOCTYPE, "app_secret", raise_exception=False)
 	if not (settings.app_id and settings.seller_id and secret):
 		frappe.throw("请先保存小红书 App ID、App Secret 和店铺 ID。")
@@ -90,15 +107,16 @@ def browser_admin_required():
 
 
 @frappe.whitelist(methods=["POST"])
-def begin_authorization():
+def begin_authorization(seller_id=None):
 	browser_admin_required()
-	settings, _ = settings_and_secret()
+	settings, _ = settings_and_secret(seller_id)
 	frappe.cache.delete(authorization_key("code"))
 	frappe.cache.set(
 		authorization_key("pending"),
 		f"{settings.app_id}:{settings.seller_id}",
 		ex=AUTHORIZATION_WINDOW,
 	)
+	return {"seller_id": settings.seller_id, "shop_name": settings.get("shop_name") or settings.seller_id}
 
 
 def stage_authorization(code):
@@ -119,6 +137,15 @@ def has_staged_authorization():
 	)
 
 
+def staged_shop_label():
+	pending = frappe.cache.get(authorization_key("pending"))
+	if not pending:
+		return None
+	_, seller_id = pending.decode().split(":", 1)
+	settings = shop_settings(seller_id)
+	return settings.get("shop_name") or seller_id
+
+
 def store_authorization(settings, data):
 	if data.get("sellerId") != settings.seller_id:
 		frappe.throw("小红书返回的店铺与设置中的店铺 ID 不一致。")
@@ -131,11 +158,11 @@ def store_authorization(settings, data):
 		if not isinstance(data.get(name), int) or data[name] <= time.time() * 1000:
 			frappe.throw("小红书返回的授权有效期异常。")
 		stored[name] = data[name]
-	set_encrypted_password(DOCTYPE, DOCTYPE, json.dumps(stored), TOKEN_FIELD)
+	set_encrypted_password(settings.doctype, settings.name, json.dumps(stored), TOKEN_FIELD)
 
 
 def load_authorization(settings):
-	stored = get_decrypted_password(DOCTYPE, DOCTYPE, TOKEN_FIELD, raise_exception=False)
+	stored = get_decrypted_password(settings.doctype, settings.name, TOKEN_FIELD, raise_exception=False)
 	if stored:
 		data = json.loads(stored)
 		if data["appId"] == settings.app_id and data["sellerId"] == settings.seller_id:
@@ -146,25 +173,29 @@ def load_authorization(settings):
 @frappe.whitelist(methods=["POST"])
 def finish_authorization():
 	browser_admin_required()
-	settings, secret = settings_and_secret()
 	pending = frappe.cache.getdel(authorization_key("pending"))
 	code = frappe.cache.getdel(authorization_key("code"))
-	if pending != f"{settings.app_id}:{settings.seller_id}".encode() or not code:
+	if not pending or not code:
+		frappe.throw("授权已过期，请重新发起授权。")
+	app_id, seller_id = pending.decode().split(":", 1)
+	settings, secret = settings_and_secret(seller_id)
+	if settings.app_id != app_id or settings.seller_id != seller_id:
 		frappe.throw("授权已过期或店铺设置已变更，请重新发起授权。")
 	try:
-		with frappe.cache.lock(frappe.cache.make_key("xiaohongshu:token"), timeout=45, blocking_timeout=4):
+		with token_lock(seller_id):
 			data = request_gateway(settings.app_id, secret, "oauth.getAccessToken", code=code.decode())
 			store_authorization(settings, data)
 			frappe.db.commit()
 	except LockError:
 		frappe.throw("小红书授权正在处理中，请重新发起授权。")
-	return redirect(SETTINGS_ROUTE, code=303)
+	shop_route = f"/desk/xiaohongshu-shop/{seller_id}" if settings.doctype == SHOP_DOCTYPE else SETTINGS_ROUTE
+	return redirect(shop_route, code=303)
 
 
 @frappe.whitelist(methods=["GET"])
-def authorization_status():
+def authorization_status(seller_id=None):
 	frappe.only_for("System Manager")
-	data = load_authorization(frappe.get_single(DOCTYPE))
+	data = load_authorization(shop_settings(seller_id))
 	if not data:
 		return {"authorized": False}
 	return {
@@ -174,9 +205,15 @@ def authorization_status():
 	}
 
 
+def token_lock(seller_id):
+	return frappe.cache.lock(
+		frappe.cache.make_key(f"xiaohongshu:token:{seller_id}"), timeout=45, blocking_timeout=4,
+	)
+
+
 def get_access_token(settings, secret):
 	try:
-		with frappe.cache.lock(frappe.cache.make_key("xiaohongshu:token"), timeout=45, blocking_timeout=4):
+		with token_lock(settings.seller_id):
 			data = load_authorization(settings)
 			now_ms = int(time.time() * 1000)
 			if not data or data["refreshTokenExpiresAt"] <= now_ms:
@@ -193,9 +230,9 @@ def get_access_token(settings, secret):
 
 
 @frappe.whitelist(methods=["POST"])
-def test_order_list():
+def test_order_list(seller_id=None):
 	frappe.only_for("System Manager")
-	settings, secret = settings_and_secret()
+	settings, secret = settings_and_secret(seller_id)
 	token = get_access_token(settings, secret)
 	end = int(time.time())
 	data = request_gateway(

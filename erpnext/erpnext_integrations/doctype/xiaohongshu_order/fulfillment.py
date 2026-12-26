@@ -24,7 +24,7 @@ def get_source(name):
 
 
 def get_authorization(source):
-	settings, secret = xhs.settings_and_secret()
+	settings, secret = xhs.settings_and_secret(source.seller_id)
 	if source.seller_id != settings.seller_id:
 		frappe.throw("小红书订单不属于当前授权店铺。")
 	return settings, secret, xhs.get_access_token(settings, secret)

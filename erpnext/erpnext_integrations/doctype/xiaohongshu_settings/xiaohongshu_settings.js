@@ -1,5 +1,6 @@
 frappe.ui.form.on("Xiaohongshu Settings", {
 	async refresh(frm) {
+		frm.add_custom_button("管理其他小红书店铺", () => frappe.set_route("List", "Xiaohongshu Shop"));
 		if (frm.is_dirty() || !frm.doc.app_id || !frm.doc.seller_id || !frm.doc.app_secret) return;
 		const method = "erpnext.erpnext_integrations.doctype.xiaohongshu_settings.xiaohongshu_settings";
 		frm.add_custom_button("发起店铺授权", async () => {
