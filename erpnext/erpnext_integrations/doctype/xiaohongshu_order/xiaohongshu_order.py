@@ -178,8 +178,18 @@ def sync_orders(start_time=None, end_time=None, seller_id=None):
 	return result
 
 
+def shop_sku_mapping(settings):
+	if not frappe.conf.get("hengtai_xiaohongshu_core_mapping"):
+		return json.loads(settings.sku_mapping or "{}")
+
+	readers = frappe.get_hooks("xiaohongshu_sku_mapping_reader")
+	if len(readers) != 1:
+		frappe.throw("小红书电商商品映射未正确配置，请联系系统管理员。")
+	return frappe.get_attr(readers[0])(settings.seller_id)
+
+
 def mapped_items(settings, order):
-	mapping = json.loads(settings.sku_mapping or "{}")
+	mapping = shop_sku_mapping(settings)
 	if not isinstance(mapping, dict):
 		frappe.throw("请在小红书设置填写 SKU 与物料映射。")
 	if not order["items"] or order["shipping_cents"] != 0:
@@ -205,8 +215,12 @@ def mapped_items(settings, order):
 		item_filter = {"name": item_code, "disabled": 0, "is_sales_item": 1}
 		if not frappe.db.exists("Item", item_filter):
 			frappe.throw(f"SKU {sku_id} 缺少有效 ERP 物料映射。")
-		if isinstance(entry, dict) and not frappe.db.exists("Product Bundle", {"new_item_code": item_code, "disabled": 0}):
-			frappe.throw(f"SKU {sku_id} 需要已启用的 ERP 产品套装。")
+		if isinstance(entry, dict):
+			if entry.get("is_bundle", True):
+				if not frappe.db.exists("Product Bundle", {"new_item_code": item_code, "disabled": 0}):
+					frappe.throw(f"SKU {sku_id} 需要已启用的 ERP 产品套装。")
+			elif not frappe.db.exists("Item", {**item_filter, "is_stock_item": 1}):
+				frappe.throw(f"SKU {sku_id} 的独立履约 SKU 需要可销售的库存单品。")
 		rate = money(item["paid_cents"]) / qty
 		lines.append({"item_code": item_code, "qty": qty, "rate": rate, "price_list_rate": rate})
 	return lines
