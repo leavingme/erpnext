@@ -1,5 +1,10 @@
 frappe.ui.form.on("Xiaohongshu Order", {
 	refresh(frm) {
+		if (frappe.boot.hengtai_xiaohongshu_core_operations) {
+			frm.set_intro("此处保留切换前的记录。最新订单及回传状态请在电商订单中查看。", "orange");
+			frm.add_custom_button("打开电商订单", () => frappe.set_route("Form", "Ecommerce Order", frm.doc.name));
+			return;
+		}
 		if (frm.doc.sales_order) {
 			frm.add_custom_button("打开销售订单", () => frappe.set_route("Form", "Sales Order", frm.doc.sales_order));
 			const fulfillment = "erpnext.erpnext_integrations.doctype.xiaohongshu_order.fulfillment";

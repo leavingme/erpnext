@@ -21,6 +21,12 @@ class XiaohongshuOrder(Document):
 		self.name = f"{self.seller_id}-{self.order_id}"
 
 
+def order_doctype():
+	if frappe.conf.get("hengtai_xiaohongshu_core_operations"):
+		return "Ecommerce Order"
+	return DOCTYPE
+
+
 def timestamp(value):
 	if isinstance(value, int):
 		return value
@@ -104,12 +110,14 @@ def mapped_warehouse(settings, order):
 def save_order(settings, order_id, order):
 	name = f"{settings.seller_id}-{order_id}"
 	with frappe.cache.lock(frappe.cache.make_key(f"xiaohongshu:order:{name}"), timeout=30, blocking_timeout=8):
-		exists = frappe.db.exists(DOCTYPE, name)
+		exists = frappe.db.exists(order_doctype(), name)
 		source = (
-			frappe.get_doc(DOCTYPE, name, for_update=True)
+			frappe.get_doc(order_doctype(), name, for_update=True)
 			if exists
-			else frappe.get_doc(doctype=DOCTYPE, seller_id=settings.seller_id, order_id=order_id)
+			else frappe.get_doc(doctype=order_doctype(), seller_id=settings.seller_id, order_id=order_id)
 		)
+		if source.doctype == "Ecommerce Order":
+			source.store = settings.name
 		if exists and (json.loads(source.items_json).get("updated_ms") or 0) > (order["updated_ms"] or 0):
 			frappe.db.commit()
 			return name, False
@@ -231,7 +239,7 @@ def make_sales_order(name, historical=False):
 	frappe.only_for("System Manager")
 	# Lock the source row until the draft and its link are both committed.
 	source_row = frappe.db.get_value(
-		DOCTYPE, name, ["seller_id", "sales_order", "items_json", "order_id", "order_date"],
+		order_doctype(), name, ["seller_id", "sales_order", "items_json", "order_id", "order_date"],
 		as_dict=True, for_update=True,
 	)
 	if not source_row:
@@ -279,7 +287,7 @@ def make_sales_order(name, historical=False):
 		sale.insert()
 		if Decimal(str(sale.grand_total)) != money(order["paid_cents"]):
 			frappe.throw("销售草稿金额与平台买家实付不一致。")
-		frappe.db.set_value(DOCTYPE, name, {"sales_order": sale.name, "review_status": "已有销售订单"})
+		frappe.db.set_value(order_doctype(), name, {"sales_order": sale.name, "review_status": "已有销售订单"})
 	except Exception:
 		frappe.db.rollback(save_point="xiaohongshu_sales_order")
 		raise

@@ -18,7 +18,7 @@ WAYBILL = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{3,79}")
 
 
 def get_source(name):
-	source = frappe.get_doc(orders.DOCTYPE, name)
+	source = frappe.get_doc(orders.order_doctype(), name)
 	source.check_permission("read")
 	if not source.sales_order:
 		frappe.throw("请先从该小红书订单生成并核对销售订单。")
@@ -168,7 +168,7 @@ def platform_confirms(detail, carrier_code, waybill):
 
 
 def store_result(name, fields):
-	frappe.db.set_value(orders.DOCTYPE, name, fields)
+	frappe.db.set_value(orders.order_doctype(), name, fields)
 	frappe.db.commit()
 
 
