@@ -1,5 +1,11 @@
 frappe.ui.form.on("Xiaohongshu Shop", {
 	async refresh(frm) {
+		if (frappe.boot.hengtai_xiaohongshu_core_stores) {
+			frm.disable_save();
+			frm.set_intro("已迁移至电商核心，请通过电商店铺维护配置和授权。", "blue");
+			frm.add_custom_button("电商店铺", () => frappe.set_route("List", "Ecommerce Store"));
+			return;
+		}
 		if (frm.is_new() || frm.is_dirty()) return;
 
 		if (frappe.boot.hengtai_xiaohongshu_core_mapping) {

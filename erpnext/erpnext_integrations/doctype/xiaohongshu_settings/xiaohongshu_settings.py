@@ -60,7 +60,16 @@ def is_valid_sku_mapping(entry):
 	)
 
 
+def store_hook(name):
+	handlers = frappe.get_hooks(name)
+	if len(handlers) != 1:
+		frappe.throw("电商店铺连接器配置不完整。")
+	return frappe.get_attr(handlers[0])
+
+
 def shop_settings(seller_id=None):
+	if frappe.conf.get("hengtai_xiaohongshu_core_stores"):
+		return store_hook("xiaohongshu_store_reader")(seller_id)
 	default = frappe.get_single(DOCTYPE)
 	if seller_id is None or seller_id == default.seller_id:
 		return default
@@ -73,7 +82,8 @@ def shop_settings(seller_id=None):
 
 def settings_and_secret(seller_id=None):
 	settings = shop_settings(seller_id)
-	secret = get_decrypted_password(DOCTYPE, DOCTYPE, "app_secret", raise_exception=False)
+	owner = ("Ecommerce Platform", settings.platform) if settings.doctype == "Ecommerce Store" else (DOCTYPE, DOCTYPE)
+	secret = get_decrypted_password(*owner, "app_secret", raise_exception=False)
 	if not (settings.app_id and settings.seller_id and secret):
 		frappe.throw("请先保存小红书 App ID、App Secret 和店铺 ID。")
 	return settings, secret
@@ -168,6 +178,12 @@ def staged_shop_label():
 	return settings.get("shop_name") or seller_id
 
 
+def authorization_owner(settings):
+	if settings.doctype == "Ecommerce Store":
+		return "Ecommerce Authorization", settings.name
+	return settings.doctype, settings.name
+
+
 def store_authorization(settings, data):
 	if data.get("sellerId") != settings.seller_id:
 		frappe.throw("小红书返回的店铺与设置中的店铺 ID 不一致。")
@@ -180,11 +196,13 @@ def store_authorization(settings, data):
 		if not isinstance(data.get(name), int) or data[name] <= time.time() * 1000:
 			frappe.throw("小红书返回的授权有效期异常。")
 		stored[name] = data[name]
-	set_encrypted_password(settings.doctype, settings.name, json.dumps(stored), TOKEN_FIELD)
+	set_encrypted_password(*authorization_owner(settings), json.dumps(stored), TOKEN_FIELD)
+	if settings.doctype == "Ecommerce Store":
+		store_hook("xiaohongshu_authorization_writer")(settings, stored)
 
 
 def load_authorization(settings):
-	stored = get_decrypted_password(settings.doctype, settings.name, TOKEN_FIELD, raise_exception=False)
+	stored = get_decrypted_password(*authorization_owner(settings), TOKEN_FIELD, raise_exception=False)
 	if stored:
 		data = json.loads(stored)
 		if data["appId"] == settings.app_id and data["sellerId"] == settings.seller_id:
@@ -214,7 +232,9 @@ def finish_authorization():
 				store_authorization(settings, data)
 				frappe.db.commit()
 			shop_route = SETTINGS_ROUTE
-			if settings.doctype == SHOP_DOCTYPE:
+			if settings.doctype == "Ecommerce Store":
+				shop_route = f"/desk/ecommerce-core/ecommerce-authorization/{settings.name}"
+			elif settings.doctype == SHOP_DOCTYPE:
 				shop_route = f"/desk/xiaohongshu-shop/{seller_id}"
 			frappe.cache.set(authorization_key("completed"), shop_route, ex=CALLBACK_WINDOW)
 			return redirect(shop_route, code=303)
