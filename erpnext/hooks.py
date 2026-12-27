@@ -119,6 +119,8 @@ filters_config = "erpnext.startup.filters.get_filters_config"
 additional_print_settings = "erpnext.controllers.print_settings.get_print_settings"
 
 on_session_creation = "erpnext.portal.utils.create_customer_or_supplier"
+update_website_context = "erpnext.erpnext_integrations.feishu_login.auto_login"
+on_logout = "erpnext.erpnext_integrations.feishu_login.pause_auto_login"
 
 treeviews = [
 	"Account",

@@ -27,6 +27,9 @@ CONTACT_API = "https://open.feishu.cn/open-apis/"
 CALLBACK_PATH = "/api/method/erpnext.erpnext_integrations.feishu_login.callback"
 START_PATH = "/api/method/erpnext.erpnext_integrations.feishu_login.start"
 COOKIE = "__Host-erpnext_feishu_state"
+PAUSE_COOKIE = "__Host-erpnext_feishu_pause"
+FEISHU_BROWSER = re.compile(r"\b(?:Lark|Feishu)/\d", re.I)
+MANUAL_LOGIN = "/login?feishu_auto=0"
 STATE_LIFETIME = 600
 OPAQUE_VALUE = re.compile(r"[A-Za-z0-9_-]{43}")
 OPEN_ID = re.compile(r"ou_[A-Za-z0-9_-]{1,128}")
@@ -98,11 +101,56 @@ def start():
 		redirect("/desk")
 		return
 
+	redirect(authorization_url())
+
+
+def in_feishu_browser():
+	request = getattr(frappe.local, "request", None)
+	return request and FEISHU_BROWSER.search(request.headers.get("User-Agent", ""))
+
+
+def pause_auto_login(login_manager=None):
+	"""Let Desk logout and cancelled sign-ins return to the manual login screen."""
+	if in_feishu_browser():
+		frappe.local.cookie_manager.set_cookie(
+			PAUSE_COOKIE, "1", secure=True, httponly=True, samesite="Lax", max_age=60
+		)
+
+
+def auto_login(context):
+	"""Only the guest login page may initiate OAuth. The browser hint grants no access."""
+	if (
+		context.get("path") != "login"
+		or not os.environ.get("ERPNEXT_FEISHU_CONFIG_FILE")
+		or frappe.session.user != "Guest"
+		or not in_feishu_browser()
+		or frappe.request.method != "GET"
+		or frappe.request.path not in ("/", "/login", "/login/")
+		or frappe.request.args.get("feishu_auto") == "0"
+		or frappe.request.cookies.get(PAUSE_COOKIE)
+		or frappe.request.headers.get("Sec-Fetch-Dest", "document") != "document"
+		or not any(
+			provider["auth_url"].partition("?")[0] == START_PATH
+			for provider in context.get("provider_logins") or []
+		)
+	):
+		return
+
+	frappe.flags.redirect_location = authorization_url(automatic=True)
+	pause_auto_login()
+	frappe.local.response_headers["Cache-Control"] = "no-store"
+	frappe.local.response_headers["Referrer-Policy"] = "no-referrer"
+	raise frappe.Redirect(302)
+
+
+def authorization_url(*, automatic=False):
 	config = login_config()
 	state = secrets.token_urlsafe(32)
 	verifier = secrets.token_urlsafe(32)
 	challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-	if not frappe.cache.set(state_key(state, config), verifier, ex=STATE_LIFETIME, nx=True):
+	# Bind the sign-in mode to the single-use state, never to callback input.
+	value = f"auto:{verifier}" if automatic else verifier
+	if not frappe.cache.set(state_key(state, config), value, ex=STATE_LIFETIME, nx=True):
 		frappe.throw(_("Could not start Feishu sign-in. Please try again."), frappe.PermissionError)
 
 	set_state_cookie(state, STATE_LIFETIME)
@@ -115,7 +163,7 @@ def start():
 		"code_challenge_method": "S256",
 		"target_tenant": config["tenant"],
 	}
-	redirect(f"{AUTHORIZE_URL}?{urlencode(parameters)}")
+	return f"{AUTHORIZE_URL}?{urlencode(parameters)}"
 
 
 def verify_feishu_user(config, code, verifier):
@@ -354,7 +402,7 @@ def feishu_pending_details(identity, identifier, user_record=None, reason=None):
 	}
 
 
-def feishu_account(config, identity):
+def feishu_account(config, identity, *, allow_registration=True):
 	if not identity or identity.get("tenant_key") != config["tenant"]:
 		return None, None
 	open_id = identity.get("open_id")
@@ -374,6 +422,8 @@ def feishu_account(config, identity):
 	with frappe.cache.lock(frappe.cache.make_key(f"feishu-account:{identifier}"), timeout=60, blocking_timeout=10):
 		account = find_feishu_account(identifier)
 		if not account:
+			if not allow_registration:
+				return None, None
 			account = feishu_registration_email(config, identity)
 			if not account:
 				return None, feishu_pending_details(identity, identifier, reason="email_required")
@@ -433,18 +483,28 @@ def callback(state=None, code=None):
 
 	verifier = frappe.cache.getdel(state_key(state, config))
 	set_state_cookie("", 0)
-	if not verifier or not isinstance(code, str) or not 1 <= len(code) <= 1024:
+	if not verifier:
+		frappe.throw(_("This Feishu sign-in request is invalid or expired."), frappe.PermissionError)
+
+	automatic = verifier.startswith(b"auto:")
+	if not isinstance(code, str) or not 1 <= len(code) <= 1024:
+		if automatic:
+			return redirect(MANUAL_LOGIN)
 		frappe.throw(_("This Feishu sign-in request is invalid or expired."), frappe.PermissionError)
 
 	try:
-		identity = verify_feishu_user(config, code, verifier.decode())
+		identity = verify_feishu_user(config, code, verifier.removeprefix(b"auto:").decode())
 	except (requests.RequestException, ValueError, AttributeError):
+		if automatic:
+			return redirect(MANUAL_LOGIN)
 		frappe.throw(_("Could not verify this Feishu account. Please try again."), frappe.PermissionError)
 
-	user, pending = feishu_account(config, identity)
+	user, pending = feishu_account(config, identity, allow_registration=not automatic)
 	if pending:
 		return pending_account_page(pending)
 	if not user:
+		if automatic:
+			return redirect(MANUAL_LOGIN)
 		frappe.throw(_("This Feishu account has no ERPNext access."), frappe.PermissionError)
 
 	frappe.local.login_manager.login_as(user)
