@@ -491,6 +491,7 @@ def prepare_data(accounts, filters, parent_children_map, company_currency):
 		if parent_children_map.get(d.account) and filters.get("show_net_values"):
 			prepare_opening_closing(d)
 
+		account_name = _(d.account_name)
 		has_value = False
 		row = {
 			"account": d.name,
@@ -502,9 +503,7 @@ def prepare_data(accounts, filters, parent_children_map, company_currency):
 			"is_group_account": d.is_group,
 			"acc_name": d.account_name,
 			"acc_number": d.account_number,
-			"account_name": (
-				f"{d.account_number} - {d.account_name}" if d.account_number else d.account_name
-			),
+			"account_name": f"{d.account_number} - {account_name}" if d.account_number else account_name,
 		}
 
 		for key in value_fields:

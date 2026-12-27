@@ -1,11 +1,13 @@
 # Copyright (c) 2022, Frappe Technologies Pvt. Ltd. and Contributors
 # MIT License. See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, today
 
 from erpnext.accounts.default_accounts import INVENTORY, get_default_account, set_default_account
-from erpnext.accounts.report.trial_balance.trial_balance import execute
+from erpnext.accounts.report.trial_balance.trial_balance import execute, prepare_data
 from erpnext.tests.utils import ERPNextTestSuite
 
 
@@ -71,6 +73,43 @@ class TestTrialBalance(ERPNextTestSuite):
 
 class TestTrialBalanceReport(ERPNextTestSuite):
 	"""Correctness tests using fresh accounts so the asserted rows are unpolluted."""
+
+	def test_translated_account_labels(self):
+		accounts = [
+			frappe._dict(
+				name="1000 - Assets - _TC",
+				account_name="Assets",
+				account_number="1000",
+				is_group=1,
+				indent=0,
+				debit=25,
+			),
+			frappe._dict(
+				name="Cash - _TC",
+				account_name="Cash",
+				parent_account="1000 - Assets - _TC",
+				is_group=0,
+				indent=1,
+				debit=25,
+			),
+		]
+		labels = {"Assets": "Actifs", "Cash": "Caisse"}
+		filters = frappe._dict(show_group_accounts=True)
+		with patch(
+			"erpnext.accounts.report.trial_balance.trial_balance._",
+			side_effect=lambda name: labels.get(name, name),
+		):
+			group, child, _, total = prepare_data(accounts, filters, {}, "USD")
+
+		self.assertEqual(group["account_name"], "1000 - Actifs")
+		self.assertEqual(child["account_name"], "Caisse")
+		self.assertEqual(group["acc_number"], "1000")
+		self.assertEqual(group["acc_name"], "Assets")
+		self.assertEqual(child["acc_name"], "Cash")
+		self.assertEqual(group["account"], accounts[0].name)
+		self.assertEqual(child["account"], accounts[1].name)
+		self.assertEqual(child["parent_account"], group["account"])
+		self.assertEqual(total["debit"], 25)
 
 	def make_accounts_and_entry(self, amount, posting_date):
 		from erpnext.accounts.doctype.account.test_account import create_account
