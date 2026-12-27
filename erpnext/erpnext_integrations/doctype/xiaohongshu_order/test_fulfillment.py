@@ -48,6 +48,13 @@ class TestXiaohongshuFulfillment(TestCase):
 	def test_successful_send_is_not_repeated(self):
 		self.exercise_send(timeout=False)
 
+	def test_bonded_single_item_with_a_distinct_fulfillment_sku(self):
+		self.settings.sku_mapping = json.dumps({
+			"sku": {"item_code": "Miya", "component_sku_id": "stock-sku", "is_bundle": False},
+		})
+		self.pending["skuList"][0]["skuDetailList"][0]["skuId"] = "stock-sku"
+		self.exercise_send(timeout=False)
+
 	def test_timeout_and_pending_rechecks_do_not_resend(self):
 		self.exercise_send(timeout=True)
 

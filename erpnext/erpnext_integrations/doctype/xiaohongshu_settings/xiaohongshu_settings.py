@@ -51,7 +51,10 @@ def is_valid_sku_mapping(entry):
 		return bool(entry.strip())
 	return (
 		isinstance(entry, dict)
-		and entry.keys() == {"item_code", "component_sku_id"}
+		and (
+			entry.keys() == {"item_code", "component_sku_id"}
+			or (entry.keys() == {"item_code", "component_sku_id", "is_bundle"} and entry["is_bundle"] is False)
+		)
 		and isinstance(entry["item_code"], str) and bool(entry["item_code"].strip())
 		and isinstance(entry["component_sku_id"], str) and bool(IDENTIFIER.fullmatch(entry["component_sku_id"]))
 	)
