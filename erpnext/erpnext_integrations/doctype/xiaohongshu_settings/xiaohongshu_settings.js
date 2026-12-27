@@ -1,6 +1,14 @@
 frappe.ui.form.on("Xiaohongshu Settings", {
 	async refresh(frm) {
 		frm.add_custom_button("管理其他小红书店铺", () => frappe.set_route("List", "Xiaohongshu Shop"));
+		if (frappe.boot.hengtai_xiaohongshu_core_mapping) {
+			frm.set_df_property("sku_mapping", "read_only", 1);
+			frm.set_df_property("sku_mapping", "description", "商品映射已迁移，请在「电商商品映射」维护。");
+			frm.add_custom_button("电商商品映射", () => {
+				frappe.route_options = { integration: "Hengtai Ecommerce", custom_xhs_seller_id: frm.doc.seller_id };
+				frappe.set_route("List", "Ecommerce Item");
+			});
+		}
 		if (frm.is_dirty() || !frm.doc.app_id || !frm.doc.seller_id || !frm.doc.app_secret) return;
 		const method = "erpnext.erpnext_integrations.doctype.xiaohongshu_settings.xiaohongshu_settings";
 		frm.add_custom_button("发起店铺授权", async () => {
