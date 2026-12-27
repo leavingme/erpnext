@@ -62,8 +62,22 @@ def load_config():
 	return config
 
 
-def state_key(state):
-	return frappe.cache.make_key(f"erpnext_feishu_login:{state}")
+def login_config():
+	"""Select a registered callback from server configuration, never from OAuth query parameters."""
+	config = load_config()
+	host = frappe.request.host.lower()
+	if host == urlsplit(config["callback_url"]).netloc.lower():
+		return config
+
+	aliases = frappe.conf.get("feishu_login_hosts")
+	if isinstance(aliases, list) and host in aliases and re.fullmatch(r"[a-z0-9.-]+", host):
+		return {**config, "callback_url": f"https://{host}{CALLBACK_PATH}"}
+
+	frappe.throw(_("This Feishu sign-in request is invalid or expired."), frappe.PermissionError)
+
+
+def state_key(state, config):
+	return frappe.cache.make_key(f"erpnext_feishu_login:{config['callback_url']}:{state}")
 
 
 def set_state_cookie(state, max_age):
@@ -84,11 +98,11 @@ def start():
 		redirect("/desk")
 		return
 
-	config = load_config()
+	config = login_config()
 	state = secrets.token_urlsafe(32)
 	verifier = secrets.token_urlsafe(32)
 	challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-	if not frappe.cache.set(state_key(state), verifier, ex=STATE_LIFETIME, nx=True):
+	if not frappe.cache.set(state_key(state, config), verifier, ex=STATE_LIFETIME, nx=True):
 		frappe.throw(_("Could not start Feishu sign-in. Please try again."), frappe.PermissionError)
 
 	set_state_cookie(state, STATE_LIFETIME)
@@ -410,14 +424,14 @@ def callback(state=None, code=None):
 		redirect("/desk")
 		return
 
-	config = load_config()
+	config = login_config()
 	stored_state = frappe.request.cookies.get(COOKIE, "")
 	if not isinstance(state, str) or not OPAQUE_VALUE.fullmatch(state) or not secrets.compare_digest(
 		state.encode(), stored_state.encode()
 	):
 		frappe.throw(_("This Feishu sign-in request is invalid or expired."), frappe.PermissionError)
 
-	verifier = frappe.cache.getdel(state_key(state))
+	verifier = frappe.cache.getdel(state_key(state, config))
 	set_state_cookie("", 0)
 	if not verifier or not isinstance(code, str) or not 1 <= len(code) <= 1024:
 		frappe.throw(_("This Feishu sign-in request is invalid or expired."), frappe.PermissionError)
@@ -443,8 +457,10 @@ def configure_login():
 	config = load_config()
 	base_url = config["callback_url"].removesuffix(CALLBACK_PATH)
 	provider = "飞书"
-	authorize_url = base_url + START_PATH
-	key = frappe.db.get_value("Social Login Key", {"authorize_url": authorize_url}, "name")
+	# Reuse the original absolute URL record when upgrading to a same-origin button.
+	key = frappe.db.get_value(
+		"Social Login Key", {"authorize_url": ["in", [START_PATH, base_url + START_PATH]]}, "name"
+	)
 	if key:
 		# The original record's display name included "登录", which the
 		# framework already adds when rendering the button.
@@ -463,7 +479,9 @@ def configure_login():
 			"enable_social_login": 1,
 			"base_url": base_url,
 			"client_id": config["app_id"],
-			"authorize_url": authorize_url,
+			"custom_base_url": 0,
+			"authorize_url": START_PATH,
+			"auth_url_data": json.dumps({"redirect_uri": CALLBACK_PATH}),
 			"access_token_url": TOKEN_URL,
 			"redirect_url": CALLBACK_PATH,
 			"api_endpoint": USER_INFO_URL,
