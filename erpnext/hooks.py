@@ -48,7 +48,7 @@ code_only_modules = {
 develop_version = "15.x.x-develop"
 
 app_include_js = "erpnext.bundle.js"
-app_include_css = "erpnext.bundle.css"
+app_include_css = ["erpnext.bundle.css", "/assets/erpnext/css/hengtai-desk-v1.css"]
 web_include_css = "erpnext-web.bundle.css"
 email_css = "email_erpnext.bundle.css"
 

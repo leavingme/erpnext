@@ -1,0 +1,29 @@
+/* Use native typography in Desk. Keep Frappe's size scale and compact controls. */
+:root {
+	--font-stack: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--font-weight-regular: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+}
+
+html,
+body {
+	font-variation-settings: normal;
+}
+
+body {
+	font-family: var(--font-stack);
+	font-weight: var(--font-weight-regular);
+	line-height: 1.5;
+}
+
+/* Leave fixed-height inputs, grid rows and buttons on their own metrics. */
+.form-group .control-label,
+.form-group .control-value {
+	line-height: 1.5;
+}
+
+.form-group .help-box,
+.form-group textarea.form-control {
+	line-height: 1.6;
+}
