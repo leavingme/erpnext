@@ -27,3 +27,10 @@ body {
 .form-group textarea.form-control {
 	line-height: 1.6;
 }
+
+/* Browser zoom also affects resolution. Keep HiDPI and print unchanged. */
+@media screen and (resolution < 1.5dppx) {
+	:root {
+		--font-weight-regular: 500;
+	}
+}
